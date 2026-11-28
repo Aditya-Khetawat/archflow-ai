@@ -1,9 +1,8 @@
 import { tasks } from "@trigger.dev/sdk/v3"
 import { z } from "zod"
-import { prisma } from "@/lib/prisma"
 import { apiError, parseBody } from "@/lib/api"
 import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
-import { checkAiRateLimit } from "@/lib/rate-limit"
+import { confirmAiRun, releaseAiRun, reserveAiRun } from "@/lib/rate-limit"
 import type { designAgent } from "@/trigger/design-agent"
 
 const bodySchema = z.object({
@@ -23,8 +22,8 @@ export async function POST(request: Request) {
   const project = await getAccessibleProject(roomId, identity)
   if (!project) return apiError(404, "Not found")
 
-  const limited = await checkAiRateLimit(identity.userId)
-  if (limited) return limited
+  const reservation = await reserveAiRun(identity.userId, project.id)
+  if (!reservation.ok) return reservation.response
 
   let runId: string
   try {
@@ -36,12 +35,11 @@ export async function POST(request: Request) {
     runId = handle.id
   } catch (err) {
     console.error("[ai/design] failed to trigger design-agent:", err)
+    await releaseAiRun(reservation.reservationId)
     return apiError(502, "Could not start the AI architect. Please try again.")
   }
 
-  await prisma.taskRun.create({
-    data: { runId, projectId: project.id, userId: identity.userId },
-  })
+  await confirmAiRun(reservation.reservationId, runId)
 
   return Response.json({ runId }, { status: 201 })
 }

@@ -6,16 +6,19 @@ const mocks = vi.hoisted(() => ({
   accessible: { current: null as unknown },
   storage: { current: null as unknown },
   trigger: vi.fn(),
-  taskRunCreate: vi.fn(),
-  taskRunCount: vi.fn(),
+  reserve: vi.fn(),
+  confirm: vi.fn(),
+  release: vi.fn(),
 }))
 
 vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => mocks.identity.current,
   getAccessibleProject: async () => mocks.accessible.current,
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: { taskRun: { create: mocks.taskRunCreate, count: mocks.taskRunCount } },
+vi.mock("@/lib/rate-limit", () => ({
+  reserveAiRun: mocks.reserve,
+  confirmAiRun: mocks.confirm,
+  releaseAiRun: mocks.release,
 }))
 vi.mock("@trigger.dev/sdk/v3", () => ({ tasks: { trigger: mocks.trigger } }))
 vi.mock("@/lib/liveblocks", () => ({
@@ -45,8 +48,9 @@ describe("POST /api/ai/spec", () => {
     mocks.accessible.current = project("p1")
     mocks.storage.current = roomStorage
     mocks.trigger.mockResolvedValue({ id: "run_spec" })
-    mocks.taskRunCreate.mockResolvedValue({})
-    mocks.taskRunCount.mockResolvedValue(0)
+    mocks.reserve.mockResolvedValue({ ok: true, reservationId: "res_1" })
+    mocks.confirm.mockResolvedValue(undefined)
+    mocks.release.mockResolvedValue(undefined)
   })
 
   it("returns 404 and starts nothing without project access", async () => {
@@ -58,7 +62,7 @@ describe("POST /api/ai/spec", () => {
   })
 
   it("returns 429 when the user is over the AI rate limit", async () => {
-    mocks.taskRunCount.mockResolvedValue(1000)
+    mocks.reserve.mockResolvedValue({ ok: false, response: Response.json({ error: "limit" }, { status: 429 }) })
     const res = await POST(jsonRequest("/api/ai/spec", { roomId: "p1" }))
     expect(res.status).toBe(429)
     expect(mocks.trigger).not.toHaveBeenCalled()
@@ -80,10 +84,29 @@ describe("POST /api/ai/spec", () => {
       })
     )
     expect(res.status).toBe(201)
+    expect(mocks.confirm).toHaveBeenCalledWith("res_1", "run_spec")
     const payload = mocks.trigger.mock.calls[0][1]
     expect(payload.projectId).toBe("p1")
     expect(payload.nodes.map((n: { id: string }) => n.id)).toEqual(["api", "db"])
     expect(payload.edges).toEqual([{ id: "e1", source: "api", target: "db", data: { label: "SQL" } }])
+  })
+
+  it("caps edge count and truncates every string field", async () => {
+    const long = "x".repeat(5000)
+    const nodes = Object.fromEntries(
+      Array.from({ length: 2 }, (_, i) => [`n${i}`, { id: `n${i}`, data: { label: long, shape: long } }])
+    )
+    const edges = Object.fromEntries(
+      Array.from({ length: 1000 }, (_, i) => [`e${i}`, { id: `e${i}${long}`, source: "n0", target: "n1", data: { label: long } }])
+    )
+    mocks.storage.current = { flow: { nodes, edges } }
+
+    await POST(jsonRequest("/api/ai/spec", { roomId: "p1" }))
+
+    const payload = mocks.trigger.mock.calls[0][1]
+    expect(payload.edges.length).toBeLessThanOrEqual(400)
+    const strings = JSON.stringify(payload).match(/"[^"]*"/g) ?? []
+    expect(Math.max(...strings.map((s) => s.length))).toBeLessThanOrEqual(202)
   })
 
   it("includes both the AI architect conversation and team chat, oldest first", async () => {

@@ -5,8 +5,9 @@ const mocks = vi.hoisted(() => ({
   identity: { current: null as unknown },
   accessible: { current: null as unknown },
   trigger: vi.fn(),
-  taskRunCreate: vi.fn(),
-  taskRunCount: vi.fn(),
+  reserve: vi.fn(),
+  confirm: vi.fn(),
+  release: vi.fn(),
   mutateStorage: vi.fn(),
   broadcastEvent: vi.fn(),
 }))
@@ -18,8 +19,10 @@ vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => mocks.identity.current,
   getAccessibleProject: async () => mocks.accessible.current,
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: { taskRun: { create: mocks.taskRunCreate, count: mocks.taskRunCount } },
+vi.mock("@/lib/rate-limit", () => ({
+  reserveAiRun: mocks.reserve,
+  confirmAiRun: mocks.confirm,
+  releaseAiRun: mocks.release,
 }))
 vi.mock("@trigger.dev/sdk/v3", () => ({ tasks: { trigger: mocks.trigger } }))
 vi.mock("@/lib/liveblocks", () => ({
@@ -33,8 +36,9 @@ describe("POST /api/ai/design", () => {
     mocks.identity.current = OWNER
     mocks.accessible.current = project("room-1")
     mocks.trigger.mockResolvedValue({ id: "run_123" })
-    mocks.taskRunCreate.mockResolvedValue({})
-    mocks.taskRunCount.mockResolvedValue(0)
+    mocks.reserve.mockResolvedValue({ ok: true, reservationId: "res_1" })
+    mocks.confirm.mockResolvedValue(undefined)
+    mocks.release.mockResolvedValue(undefined)
   })
 
   it("returns 401 when signed out", async () => {
@@ -65,9 +69,8 @@ describe("POST /api/ai/design", () => {
   it("records the run against the verified project, ignoring a client-supplied projectId", async () => {
     const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1", projectId: "spoofed" }))
     expect(res.status).toBe(201)
-    expect(mocks.taskRunCreate).toHaveBeenCalledWith({
-      data: { runId: "run_123", projectId: "room-1", userId: OWNER.userId },
-    })
+    expect(mocks.reserve).toHaveBeenCalledWith(OWNER.userId, "room-1")
+    expect(mocks.confirm).toHaveBeenCalledWith("res_1", "run_123")
     expect(mocks.trigger).toHaveBeenCalledWith("design-agent", {
       prompt: "design x",
       roomId: "room-1",
@@ -82,7 +85,7 @@ describe("POST /api/ai/design", () => {
   })
 
   it("returns 429 and starts nothing when the user is over the AI rate limit", async () => {
-    mocks.taskRunCount.mockResolvedValue(1000)
+    mocks.reserve.mockResolvedValue({ ok: false, response: Response.json({ error: "limit" }, { status: 429 }) })
     const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
     expect(res.status).toBe(429)
     expect(mocks.trigger).not.toHaveBeenCalled()
@@ -94,5 +97,6 @@ describe("POST /api/ai/design", () => {
     expect(res.status).toBe(502)
     const body = await res.json()
     expect(JSON.stringify(body)).not.toContain("tr_dev_secret")
+    expect(mocks.release).toHaveBeenCalledWith("res_1")
   })
 })
