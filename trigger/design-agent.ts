@@ -4,33 +4,15 @@ import { z } from "zod";
 import { LiveObject } from "@liveblocks/client";
 import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
 import { getLiveblocks } from "@/lib/liveblocks";
+import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
-import { google, GEMINI_MODEL, withGeminiFallback, initializeGemini } from "@/lib/gemini";
+import { google, withGeminiFallback } from "@/lib/gemini";
+
+export { MAX_SNAPSHOTS } from "@/lib/canvas-snapshots";
 
 const AI_USER_ID = "archflow-ai";
 const AI_USER_INFO = { name: "ArchFlow AI", avatar: "", color: "#6457f9" };
-
-const NODE_SYNC_CONFIG = {
-  selected: false,
-  dragging: false,
-  measured: false,
-  resizing: false,
-  position: "atomic" as const,
-  sourcePosition: "atomic" as const,
-  targetPosition: "atomic" as const,
-  extent: "atomic" as const,
-  origin: "atomic" as const,
-  handles: "atomic" as const,
-};
-
-const EDGE_SYNC_CONFIG = {
-  selected: false,
-  markerStart: "atomic" as const,
-  markerEnd: "atomic" as const,
-  label: "atomic" as const,
-  labelBgPadding: "atomic" as const,
-};
 
 const COLOR_NAMES = ["neutral", "blue", "purple", "orange", "red", "pink", "green", "teal"];
 
@@ -153,293 +135,173 @@ const canvasTools = {
 type ToolName = keyof typeof canvasTools;
 type ToolCall = { toolName: ToolName; input: Record<string, unknown> };
 
-export const designAgent = task({
-  id: "design-agent",
-  retry: { maxAttempts: 1 }, // Trigger.dev retry disabled — withRetry() handles retries with correct delay
-  run: async (payload: { prompt: string; roomId: string; userId: string }) => {
-    console.log("[Backend] Request received", { roomId: payload.roomId, prompt: payload.prompt });
-    await initializeGemini(false); // Skip health check to avoid rate limit/quota errors on init
-    const lb = getLiveblocks();
+type AiStatus = "start" | "thinking" | "complete" | "error";
+type AiStatusEvent = { type: "ai-status"; message: string; status: AiStatus };
+type StorageNode = { get(key: string): unknown; set(key: string, value: unknown): void };
 
+export interface DesignAgentDeps {
+  liveblocks: {
+    getStorageDocument(roomId: string, format: "json"): Promise<unknown>;
+    mutateStorage(
+      roomId: string,
+      fn: (ctx: { root: StorageNode }) => void | Promise<void>
+    ): Promise<unknown>;
+    broadcastEvent(roomId: string, event: AiStatusEvent): Promise<unknown>;
+    setPresence(
+      roomId: string,
+      opts: {
+        userId: string;
+        data: { cursor: null; thinking: boolean };
+        userInfo: typeof AI_USER_INFO;
+        ttl: number;
+      }
+    ): Promise<unknown>;
+  };
+  /** Asks the model for a plan; returns the tool calls it made. */
+  generate(args: { system: string; prompt: string }): Promise<ToolCall[]>;
+}
+
+type DesignPayload = { prompt: string; roomId: string; userId: string };
+
+function describeCanvas(doc: unknown): { context: string; nodeIds: Set<string> } {
+  const flow = (doc as { flow?: { nodes?: object; edges?: object } } | null)?.flow;
+  const nodeIds = new Set(Object.keys(flow?.nodes ?? {}));
+  if (nodeIds.size === 0) {
+    return { context: "The canvas is currently empty — create a fresh design.", nodeIds };
+  }
+  return {
+    context: `Canvas has ${nodeIds.size} existing node(s). Current state:\n${JSON.stringify(flow, null, 2)}\nExtend or modify based on the request; only clear if explicitly asked.`,
+    nodeIds,
+  };
+}
+
+/** Keeps only tool calls that reference nodes which will exist when they run. */
+function validatePlan(calls: ToolCall[], existingNodeIds: Set<string>): ToolCall[] {
+  const nodeIds = new Set(existingNodeIds);
+  const valid: ToolCall[] = [];
+  for (const call of calls) {
+    const input = call.input ?? {};
+    switch (call.toolName) {
+      case "finalizeDesign":
+        break;
+      case "addNode":
+        if (input.id && input.label) {
+          nodeIds.add(String(input.id));
+          valid.push(call);
+        }
+        break;
+      case "deleteNode":
+        nodeIds.delete(String(input.id));
+        valid.push(call);
+        break;
+      case "addEdge":
+        if (input.id && nodeIds.has(String(input.source)) && nodeIds.has(String(input.target))) {
+          valid.push(call);
+        }
+        break;
+      case "deleteEdge":
+        valid.push(call);
+        break;
+      default:
+        if (nodeIds.has(String(input.id))) valid.push(call);
+    }
+  }
+  return valid;
+}
+
+/**
+ * Plans a change with the model, then applies it to the room in one storage write.
+ * On any failure the canvas is left exactly as it was and the error is rethrown.
+ */
+export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDeps) {
+  const { liveblocks: lb } = deps;
+  const status = (message: string, s: AiStatus) =>
+    lb.broadcastEvent(payload.roomId, { type: "ai-status", message, status: s }).catch(() => {});
+
+  await lb
+    .setPresence(payload.roomId, {
+      userId: AI_USER_ID,
+      data: { cursor: null, thinking: true },
+      userInfo: AI_USER_INFO,
+      ttl: 120_000,
+    })
+    .catch(() => {});
+  await status("ArchFlow AI is analyzing your request…", "start");
+
+  try {
+    const doc = await lb.getStorageDocument(payload.roomId, "json").catch(() => null);
+    const { context, nodeIds } = describeCanvas(doc);
+
+    const toolCalls = await deps.generate({
+      system: buildSystemPrompt(),
+      prompt: `User request: ${payload.prompt}\n\n${context}`,
+    });
+    if (toolCalls.length === 0) {
+      throw new Error("AI did not generate any design actions. Please refine your prompt.");
+    }
+
+    const summary =
+      (toolCalls.find((c) => c.toolName === "finalizeDesign")?.input as { summary?: string } | undefined)
+        ?.summary ?? "Design applied to canvas.";
+    const actions = validatePlan(toolCalls, nodeIds);
+    const addCount = actions.filter((c) => c.toolName === "addNode").length;
+
+    if (actions.length > 0) {
+      await status(`Placing ${addCount} node${addCount !== 1 ? "s" : ""} on the canvas…`, "thinking");
+      await lb.mutateStorage(payload.roomId, ({ root }) => {
+        const flow = root.get("flow") as
+          | (StorageNode & { toJSON(): unknown })
+          | undefined;
+        if (!flow) return;
+        const nodes = flow.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
+        const edges = flow.get("edges") as LiveMapLike<LiveblocksEdge<CanvasEdge>> | undefined;
+        if (!nodes || !edges) return;
+
+        saveSnapshot(root, flow);
+        for (const call of actions) applyToolCall(call, nodes, edges);
+      });
+    }
+
+    await status(summary, "complete");
+    return { success: true, actionsApplied: actions.length, summary };
+  } catch (error) {
+    console.error("[design-agent] run failed; canvas left unchanged:", error);
+    await status("ArchFlow AI couldn't complete that request. Your canvas was not changed.", "error");
+    throw error;
+  } finally {
     await lb
       .setPresence(payload.roomId, {
         userId: AI_USER_ID,
-        data: { cursor: null, thinking: true },
+        data: { cursor: null, thinking: false },
         userInfo: AI_USER_INFO,
-        ttl: 120_000,
+        ttl: 3_000,
       })
       .catch(() => {});
+  }
+}
 
-    await lb
-      .broadcastEvent(payload.roomId, {
-        type: "ai-status",
-        message: "ArchFlow AI is analyzing your request…",
-        status: "start",
-      })
-      .catch(() => {});
-
-    try {
-      let canvasContext = "The canvas is currently empty — create a fresh design.";
-      const existingNodeIds = new Set<string>();
-      let existingEdgeCount = 0;
-      try {
-        const doc = await lb.getStorageDocument(payload.roomId, "json");
-        const flow = (doc as Record<string, unknown>)?.flow as
-          | Record<string, unknown>
-          | undefined;
-        const nodeCount = flow?.nodes ? Object.keys(flow.nodes as object).length : 0;
-        if (flow?.nodes) {
-          Object.keys(flow.nodes as object).forEach((id) => existingNodeIds.add(id));
-        }
-        if (flow?.edges) {
-          existingEdgeCount = Object.keys(flow.edges as object).length;
-        }
-        if (nodeCount > 0) {
-          canvasContext = `Canvas has ${nodeCount} existing node(s). Current state:\n${JSON.stringify(flow, null, 2)}\nExtend or modify based on the request; only clear if explicitly asked.`;
-        }
-      } catch {
-        // No storage yet — treat as empty
-      }
-
-      console.log("[Backend] Prompt built", { canvasContextLength: canvasContext.length });
-
-      console.log(`[Gemini] Initiating request with primary model: ${GEMINI_MODEL}`);
-      const result = await withGeminiFallback(async (model) => {
-        const tsRequest = new Date().toISOString()
-        console.log(`[GEMINI_TIMELINE] design-agent REQUEST sent | model: ${model} | ts: ${tsRequest}`)
-        const r = await generateText({
-          model: google(model),
-          system: buildSystemPrompt(),
-          prompt: `User request: ${payload.prompt}\n\n${canvasContext}`,
-          tools: canvasTools,
-          toolChoice: "required",
-          abortSignal: AbortSignal.timeout(30000), // 30 second timeout
-        });
-        const tsResponse = new Date().toISOString()
-        console.log(`[GEMINI_TIMELINE] design-agent RESPONSE received | model: ${model} | ts: ${tsResponse}`)
-        return r
-      }, "design-agent");
-      console.log("[Gemini] Response received");
-
-      const toolCalls = (result.steps.flatMap((s) => s.toolCalls) || []) as ToolCall[];
-      console.log("[Parser] Tool calls received", { count: toolCalls.length });
-
-      if (toolCalls.length === 0) {
-        console.warn("[Parser] Warning: No tool calls generated by Gemini.");
-        throw new Error("AI did not generate any design actions. Please refine your prompt.");
-      }
-
-      for (const call of toolCalls) {
-        if (!call.toolName || !call.input) {
-          console.error("[Parser] Invalid tool call structure:", call);
-          throw new Error("AI generated a malformed tool call.");
-        }
-      }
-      console.log("[Parser] JSON valid");
-
-      const actionCalls = toolCalls.filter((c) => c.toolName !== "finalizeDesign");
-      const finalizeCall = toolCalls.find((c) => c.toolName === "finalizeDesign");
-      const summary =
-        (finalizeCall?.input as { summary?: string } | undefined)?.summary ??
-        "Design applied to canvas.";
-
-      const finalNodeIds = new Set<string>(existingNodeIds);
-      const validActionCalls: ToolCall[] = [];
-      let finalEdgesCount = existingEdgeCount;
-
-      for (const call of actionCalls) {
-        const input = call.input;
-        if (call.toolName === "addNode") {
-          const { id, label } = input as { id: string; label: string };
-          if (!id || !label) {
-            console.warn("[Graph] Skipping invalid addNode tool call: missing id or label", call);
-            continue;
-          }
-          finalNodeIds.add(id);
-          validActionCalls.push(call);
-        } else if (call.toolName === "deleteNode") {
-          const { id } = input as { id: string };
-          finalNodeIds.delete(id);
-          validActionCalls.push(call);
-        } else if (call.toolName === "addEdge") {
-          const { id, source, target } = input as { id: string; source: string; target: string };
-          if (!id || !source || !target) {
-            console.warn("[Graph] Skipping invalid addEdge tool call: missing id, source, or target", call);
-            continue;
-          }
-          if (!finalNodeIds.has(source)) {
-            console.warn(`[Graph] Skipping addEdge "${id}": source node "${source}" does not exist in graph.`, call);
-            continue;
-          }
-          if (!finalNodeIds.has(target)) {
-            console.warn(`[Graph] Skipping addEdge "${id}": target node "${target}" does not exist in graph.`, call);
-            continue;
-          }
-          validActionCalls.push(call);
-          finalEdgesCount++;
-        } else if (call.toolName === "deleteEdge") {
-          validActionCalls.push(call);
-          finalEdgesCount--;
-        } else {
-          const { id } = input as { id: string };
-          if (!finalNodeIds.has(id)) {
-            console.warn(`[Graph] Skipping ${call.toolName}: node "${id}" does not exist.`, call);
-            continue;
-          }
-          validActionCalls.push(call);
-        }
-      }
-
-      const addCount = validActionCalls.filter((c) => c.toolName === "addNode").length;
-      console.log(`[Graph] Valid actions to apply: ${validActionCalls.length} (adds: ${addCount})`);
-      console.log(`[Graph] Final graph to render: ${finalNodeIds.size} nodes, ${finalEdgesCount} edges`);
-
-      await lb
-        .broadcastEvent(payload.roomId, {
-          type: "ai-status",
-          message: `Placing ${addCount} node${addCount !== 1 ? "s" : ""} on the canvas…`,
-          status: "thinking",
-        })
-        .catch(() => {});
-
-      await lb.mutateStorage(payload.roomId, ({ root }) => {
-        const flow = root.get("flow");
-        if (!flow) return;
-        const nodes = flow.get("nodes");
-        const edges = flow.get("edges");
-        if (!nodes || !edges) return;
-
-        for (const call of validActionCalls) {
-          applyToolCall(call, nodes, edges);
-        }
-      });
-
-      console.log("[Graph] Committing final graph to Liveblocks complete");
-
-      await lb
-        .broadcastEvent(payload.roomId, {
-          type: "ai-status",
-          message: summary,
-          status: "complete",
-        })
-        .catch(() => {});
-
-      return { success: true, actionsApplied: validActionCalls.length, summary };
-    } catch (error: any) {
-      console.error("[Graph] Error during execution, falling back to minimal valid graph:", error.message || error);
-      try {
-        const fallbackSummary = "Rendered default architecture diagram due to generation failure.";
-        console.log("[Graph] Writing fallback minimal graph directly to Liveblocks storage...");
-        await lb.mutateStorage(payload.roomId, ({ root }) => {
-          const flow = root.get("flow");
-          if (!flow) return;
-          const nodes = flow.get("nodes");
-          const edges = flow.get("edges");
-          if (!nodes || !edges) return;
-
-          // Clear any existing nodes/edges to ensure clean render
-          const nodeKeys: string[] = [];
-          nodes.forEach((_, key) => {
-            nodeKeys.push(key);
-          });
-          nodeKeys.forEach((key) => nodes.delete(key));
-
-          const edgeKeys: string[] = [];
-          edges.forEach((_, key) => {
-            edgeKeys.push(key);
-          });
-          edgeKeys.forEach((key) => edges.delete(key));
-
-          const gatewayColor = NODE_COLORS[0];
-          const gatewaySize = SHAPE_DEFAULTS.rectangle;
-          nodes.set(
-            "api-gateway",
-            LiveObject.from(
-              {
-                id: "api-gateway",
-                type: "canvasNode",
-                position: { x: 100, y: 100 },
-                data: { label: "API Gateway", color: gatewayColor.fill, textColor: gatewayColor.text, shape: "rectangle" },
-                width: gatewaySize.width,
-                height: gatewaySize.height,
-              },
-              NODE_SYNC_CONFIG
-            ) as unknown as LiveblocksNode<CanvasNode>
-          );
-
-          const dbColor = NODE_COLORS[7];
-          const dbSize = SHAPE_DEFAULTS.cylinder;
-          nodes.set(
-            "database",
-            LiveObject.from(
-              {
-                id: "database",
-                type: "canvasNode",
-                position: { x: 400, y: 100 },
-                data: { label: "Database", color: dbColor.fill, textColor: dbColor.text, shape: "cylinder" },
-                width: dbSize.width,
-                height: dbSize.height,
-              },
-              NODE_SYNC_CONFIG
-            ) as unknown as LiveblocksNode<CanvasNode>
-          );
-
-          edges.set(
-            "edge-api-db",
-            LiveObject.from(
-              {
-                id: "edge-api-db",
-                type: "canvasEdge",
-                source: "api-gateway",
-                target: "database",
-                sourceHandle: null as string | null,
-                targetHandle: null as string | null,
-                data: { label: "Query" },
-                markerEnd: {
-                  type: "arrowclosed",
-                  color: "rgba(255,255,255,0.4)",
-                  width: 16,
-                  height: 16,
-                },
-              },
-              EDGE_SYNC_CONFIG
-            ) as unknown as LiveblocksEdge<CanvasEdge>
-          );
-        });
-
-        await lb
-          .broadcastEvent(payload.roomId, {
-            type: "ai-status",
-            message: fallbackSummary,
-            status: "complete",
-          })
-          .catch(() => {});
-
-        console.log("[Graph] Fallback minimal graph applied successfully.");
-        return { success: true, actionsApplied: 3, summary: fallbackSummary };
-      } catch (fallbackError: any) {
-        console.error("[Graph] Failed to apply fallback graph:", fallbackError.message || fallbackError);
-      }
-
-      await lb
-        .broadcastEvent(payload.roomId, {
-          type: "ai-status",
-          message: "ArchFlow AI encountered an error. Please try again.",
-          status: "error",
-        })
-        .catch(() => {});
-      throw error;
-    } finally {
-      await lb
-        .setPresence(payload.roomId, {
-          userId: AI_USER_ID,
-          data: { cursor: null, thinking: false },
-          userInfo: AI_USER_INFO,
-          ttl: 3_000,
-        })
-        .catch(() => {});
-    }
-  },
+export const designAgent = task({
+  id: "design-agent",
+  retry: { maxAttempts: 1 }, // model fallback happens inside withGeminiFallback
+  run: async (payload: DesignPayload) =>
+    runDesignAgent(payload, {
+      liveblocks: getLiveblocks() as unknown as DesignAgentDeps["liveblocks"],
+      generate: async ({ system, prompt }) => {
+        const result = await withGeminiFallback(
+          (model) =>
+            generateText({
+              model: google(model),
+              system,
+              prompt,
+              tools: canvasTools,
+              toolChoice: "required",
+              abortSignal: AbortSignal.timeout(30_000),
+            }),
+          "design-agent"
+        );
+        return result.steps.flatMap((s) => s.toolCalls) as ToolCall[];
+      },
+    }),
 });
 
 

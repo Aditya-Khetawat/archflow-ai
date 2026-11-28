@@ -56,6 +56,7 @@ export function EditorWorkspaceClient({
           flow: new LiveObject({ nodes: new LiveMap(), edges: new LiveMap() }),
           chat: new LiveMap(),
           architect: new LiveMap(),
+          snapshots: new LiveMap(),
         })}
       >
         <div className="flex h-screen flex-col bg-bg-base">

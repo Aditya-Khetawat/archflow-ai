@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react"
 import ReactMarkdown from "react-markdown"
-import { Bot, X, Send, FileText, Download, Loader2, MessageSquare } from "lucide-react"
+import { Bot, X, Send, FileText, Download, Loader2, MessageSquare, Undo2 } from "lucide-react"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -20,7 +20,7 @@ import {
   useStorage,
   useMutation,
 } from "@liveblocks/react"
-import { LiveObject } from "@liveblocks/client"
+import { restoreLatestSnapshot } from "@/lib/canvas-snapshots"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
 import { cn } from "@/lib/utils"
 
@@ -229,7 +229,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
       const typedOutput = output as { summary?: string } | undefined
       const content = isSuccess
         ? (typedOutput?.summary ?? "Design applied to canvas.")
-        : "ArchFlow AI encountered an error. Please try again."
+        : "ArchFlow AI couldn't complete that request. Your canvas was not changed."
 
       addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content })
 
@@ -246,73 +246,9 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
     [addArchitectMessage, updateMyPresence]
   )
 
-  const applyFallbackGraph = useMutation(({ storage }) => {
-    console.log("[Frontend] Writing fallback minimal graph directly to Liveblocks storage...")
-    const flow = storage.get("flow") as any
-    if (!flow) return
-    const nodes = flow.get("nodes")
-    const edges = flow.get("edges")
-    if (!nodes || !edges) return
-
-    // Clear any existing nodes/edges to ensure clean render
-    const nodeKeys: string[] = [];
-    nodes.forEach((_: any, key: string) => {
-      nodeKeys.push(key);
-    });
-    nodeKeys.forEach((key) => nodes.delete(key));
-
-    const edgeKeys: string[] = [];
-    edges.forEach((_: any, key: string) => {
-      edgeKeys.push(key);
-    });
-    edgeKeys.forEach((key) => edges.delete(key));
-
-    // Node 1: API Gateway
-    nodes.set(
-      "api-gateway",
-      new LiveObject({
-        id: "api-gateway",
-        type: "canvasNode",
-        position: { x: 100, y: 100 },
-        data: { label: "API Gateway", color: "#10233D", textColor: "#52A8FF", shape: "rectangle" },
-        width: 150,
-        height: 80,
-      } as any)
-    )
-
-    // Node 2: Database
-    nodes.set(
-      "database",
-      new LiveObject({
-        id: "database",
-        type: "canvasNode",
-        position: { x: 400, y: 100 },
-        data: { label: "Database", color: "#062822", textColor: "#0AC7B4", shape: "cylinder" },
-        width: 120,
-        height: 100,
-      } as any)
-    )
-
-    // Edge
-    edges.set(
-      "edge-api-db",
-      new LiveObject({
-        id: "edge-api-db",
-        type: "canvasEdge",
-        source: "api-gateway",
-        target: "database",
-        sourceHandle: null,
-        targetHandle: null,
-        data: { label: "Query" },
-        markerEnd: {
-          type: "arrowclosed",
-          color: "rgba(255,255,255,0.4)",
-          width: 16,
-          height: 16,
-        },
-      } as any)
-    )
-  }, [])
+  // "Undo AI change": restores the canvas saved right before the last AI run.
+  const canUndoAiChange = useStorage((root) => (root.snapshots ? Object.keys(root.snapshots).length > 0 : false))
+  const undoAiChange = useMutation(({ storage }) => restoreLatestSnapshot(storage), [])
 
   // Chat messages (Chat tab only), sorted chronologically.
   const validatedChatMessages = [...(chatStorage ?? [])].sort(
@@ -422,25 +358,16 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
       const designRes = await fetch("/api/ai/design", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: text, roomId, projectId }),
+        body: JSON.stringify({ prompt: text, roomId }),
       })
 
-      if (!designRes.ok) throw new Error("Design request failed")
+      if (!designRes.ok) {
+        const { error } = (await designRes.json().catch(() => ({}))) as { error?: string }
+        throw new Error(error ?? "Failed to reach ArchFlow AI. Please try again.")
+      }
 
       const { runId: newRunId } = (await designRes.json()) as { runId: string }
       console.log("[Frontend] Task triggered, runId:", newRunId)
-
-      // Handle Bypass Mode
-      if (newRunId === "bypass") {
-        console.log("[Frontend] Bypassing AI task tracker, diagram loaded directly")
-        addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content: "Bypassed AI call, loaded mock architecture directly." })
-
-        setIsLoading(false)
-        setStatusText("")
-        updateMyPresence({ thinking: false })
-        console.log("[Frontend] Diagram rendered")
-        return
-      }
 
       const tokenRes = await fetch("/api/ai/design/token", {
         method: "POST",
@@ -454,23 +381,17 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
 
       if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current)
       safetyTimeoutRef.current = setTimeout(() => {
-        console.warn("[Frontend] Safety timeout reached for design agent run:", newRunId, "- Clearing loading state and rendering fallback minimal graph.")
-        
-        // Render fallback minimal graph directly on timeout
-        try {
-          applyFallbackGraph()
-        } catch (fallbackErr) {
-          console.error("[Frontend] Failed to write fallback graph:", fallbackErr)
-        }
-
-        addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content: "ArchFlow AI request timed out. A default starter diagram has been loaded on the canvas." })
-
+        // Last-resort UI reset only. The canvas is never touched here: the run may still finish.
+        addArchitectMessage({
+          sender: "ArchFlow AI",
+          role: "assistant",
+          content: "This is taking longer than expected. Your canvas has not been changed; any result will still appear when the run finishes.",
+        })
         setIsLoading(false)
         setStatusText("")
         setRunId(null)
         setPublicToken(null)
         updateMyPresence({ thinking: false })
-        console.log("[Frontend] Diagram rendered")
       }, 120000)
 
       setRunId(newRunId)
@@ -482,13 +403,14 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
         safetyTimeoutRef.current = null
       }
 
-      addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content: "Failed to reach ArchFlow AI. Please try again." })
+      const content = err instanceof Error && err.message ? err.message : "Failed to reach ArchFlow AI. Please try again."
+      addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content })
 
       setIsLoading(false)
       setStatusText("")
       updateMyPresence({ thinking: false })
     }
-  }, [input, isLoading, roomId, projectId, updateMyPresence, addArchitectMessage, self, applyFallbackGraph])
+  }, [input, isLoading, roomId, updateMyPresence, addArchitectMessage, self])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -776,6 +698,23 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
               <div className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-accent-ai/20 bg-accent-ai/10 px-3 py-2 text-xs text-accent-ai-text">
                 <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
                 <span className="truncate">{activeStatusText}</span>
+              </div>
+            )}
+
+            {canUndoAiChange && !isLoading && (
+              <div className="mx-3 mb-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (undoAiChange()) {
+                      addArchitectMessage({ sender: "ArchFlow AI", role: "assistant", content: "Restored the canvas to how it was before my last change." })
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-text-muted transition-colors hover:bg-bg-subtle hover:text-text-primary"
+                >
+                  <Undo2 className="h-3 w-3" aria-hidden="true" />
+                  Undo last AI change
+                </button>
               </div>
             )}
 

@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { LiveMap, LiveObject, type Lson, type LsonObject } from "@liveblocks/client"
+import { runDesignAgent, MAX_SNAPSHOTS, type DesignAgentDeps } from "./design-agent"
+
+vi.mock("@/lib/liveblocks", () => ({ getLiveblocks: () => ({}) }))
+
+type AnyRoot = LiveObject<LsonObject>
+
+function makeRoom(existingNodes: Record<string, { label: string }> = {}) {
+  const nodes = new LiveMap<string, LiveObject<LsonObject>>()
+  for (const [id, { label }] of Object.entries(existingNodes)) {
+    nodes.set(
+      id,
+      new LiveObject({
+        id,
+        type: "canvasNode",
+        position: { x: 0, y: 0 },
+        data: new LiveObject({ label, shape: "rectangle" }),
+      })
+    )
+  }
+  const root: AnyRoot = new LiveObject({
+    flow: new LiveObject({ nodes, edges: new LiveMap() }),
+  })
+  return root
+}
+
+function nodeIds(root: AnyRoot) {
+  const flow = root.get("flow") as LiveObject<{ nodes: LiveMap<string, Lson> }>
+  return [...flow.get("nodes").keys()].sort()
+}
+
+function makeDeps(root: AnyRoot, generate: DesignAgentDeps["generate"]): DesignAgentDeps {
+  return {
+    liveblocks: {
+      getStorageDocument: vi.fn(async () => root.toJSON() as LsonObject),
+      mutateStorage: vi.fn(async (_roomId, fn) => {
+        await fn({ root })
+      }),
+      broadcastEvent: vi.fn(async () => {}),
+      setPresence: vi.fn(async () => {}),
+    },
+    generate,
+  }
+}
+
+const payload = { prompt: "design", roomId: "room-1", userId: "user_1" }
+
+describe("runDesignAgent", () => {
+  let root: AnyRoot
+  beforeEach(() => {
+    root = makeRoom({ "user-db": { label: "User DB" }, "api": { label: "API" } })
+  })
+
+  it("leaves the canvas untouched and rethrows when generation fails", async () => {
+    const deps = makeDeps(root, async () => {
+      throw new Error("429 quota exceeded")
+    })
+
+    await expect(runDesignAgent(payload, deps)).rejects.toThrow("429 quota exceeded")
+
+    expect(nodeIds(root)).toEqual(["api", "user-db"])
+    expect(deps.liveblocks.mutateStorage).not.toHaveBeenCalled()
+    expect(deps.liveblocks.broadcastEvent).toHaveBeenCalledWith(
+      "room-1",
+      expect.objectContaining({ type: "ai-status", status: "error" })
+    )
+  })
+
+  it("adds new nodes and skips edges that point at unknown nodes", async () => {
+    const deps = makeDeps(root, async () => [
+      { toolName: "addNode", input: { id: "cache", label: "Redis", shape: "cylinder", colorIndex: 7, x: 0, y: 0 } },
+      { toolName: "addEdge", input: { id: "e1", source: "api", target: "cache" } },
+      { toolName: "addEdge", input: { id: "e2", source: "api", target: "ghost" } },
+      { toolName: "finalizeDesign", input: { summary: "Added a cache." } },
+    ])
+
+    const result = await runDesignAgent(payload, deps)
+
+    expect(nodeIds(root)).toEqual(["api", "cache", "user-db"])
+    const flow = root.get("flow") as LiveObject<{ edges: LiveMap<string, Lson> }>
+    expect([...flow.get("edges").keys()]).toEqual(["e1"])
+    expect(result.summary).toBe("Added a cache.")
+  })
+
+  it("saves a snapshot of the previous canvas before applying changes", async () => {
+    const deps = makeDeps(root, async () => [{ toolName: "deleteNode", input: { id: "user-db" } }])
+
+    await runDesignAgent(payload, deps)
+
+    expect(nodeIds(root)).toEqual(["api"])
+    const snapshots = root.get("snapshots") as LiveMap<string, { flow: string; createdAt: number }>
+    expect(snapshots.size).toBe(1)
+    const saved = JSON.parse([...snapshots.values()][0].flow)
+    expect(Object.keys(saved.nodes).sort()).toEqual(["api", "user-db"])
+  })
+
+  it(`keeps at most ${MAX_SNAPSHOTS} snapshots`, async () => {
+    const deps = makeDeps(root, async () => [
+      { toolName: "updateNodeData", input: { id: "api", label: "Gateway" } },
+    ])
+
+    for (let i = 0; i < MAX_SNAPSHOTS + 2; i++) await runDesignAgent(payload, deps)
+
+    const snapshots = root.get("snapshots") as LiveMap<string, Lson>
+    expect(snapshots.size).toBe(MAX_SNAPSHOTS)
+  })
+})
