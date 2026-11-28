@@ -6,6 +6,7 @@ import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
 import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
+import { logger } from "@/lib/logger";
 import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
@@ -358,7 +359,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
     await status(summary, "complete");
     return { success: true, actionsApplied: actions.length, summary };
   } catch (error) {
-    console.error("[design-agent] run failed; canvas left unchanged:", error);
+    logger.error("design_agent.run_failed", { roomId: payload.roomId, err: error });
     await lb
       .mutateStorage(payload.roomId, ({ root }) => {
         appendMessageToRoot(root, "architect", assistantMessage(FAILURE_MESSAGE));

@@ -1,5 +1,6 @@
 import { get } from "@vercel/blob"
 import { apiError } from "@/lib/api"
+import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { getCurrentProjectIdentity, userHasProjectAccess } from "@/lib/project-access"
 
@@ -31,7 +32,7 @@ export async function GET(
     const canvas: unknown = await new Response(result.stream).json()
     return Response.json({ canvas })
   } catch (err) {
-    console.error("[canvas GET] failed to read legacy snapshot:", err)
+    logger.error("canvas.legacy_snapshot_failed", { projectId, err })
     return apiError(500, "Failed to load the saved canvas")
   }
 }

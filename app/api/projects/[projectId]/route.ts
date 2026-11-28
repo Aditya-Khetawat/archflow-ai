@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server"
 import { del } from "@vercel/blob"
 import { getLiveblocks } from "@/lib/liveblocks"
 import { prisma } from "@/lib/prisma"
+import { logger } from "@/lib/logger"
 import { parseBody } from "@/lib/api"
 import { z } from "zod"
 
@@ -66,7 +67,7 @@ export async function DELETE(
   ])
   for (const result of cleanup) {
     if (result.status === "rejected") {
-      console.error(`[projects DELETE] cleanup failed for ${projectId}:`, result.reason)
+      logger.warn("project.delete.cleanup_failed", { projectId, err: result.reason })
     }
   }
 

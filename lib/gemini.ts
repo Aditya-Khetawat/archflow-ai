@@ -1,9 +1,10 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
+import { logger } from "@/lib/logger"
 
 const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY
 
 if (!apiKey) {
-  console.warn("[Gemini] GOOGLE_GENERATIVE_AI_API_KEY is not set; AI tasks will fail.")
+  logger.warn("gemini.api_key_missing")
 }
 
 export const google = createGoogleGenerativeAI({ apiKey: apiKey ?? "" })
@@ -71,10 +72,7 @@ export async function withGeminiFallback<T>(
     } catch (err) {
       if (!isTransient(err)) throw err
       const next = GEMINI_FALLBACK_MODELS[i + 1]
-      console.warn(
-        `[Gemini:${label}] ${model} failed (${describeError(err).message.slice(0, 120)}); ` +
-          (next ? `trying ${next}` : "no models left")
-      )
+      logger.warn("gemini.model_failed", { label, model, next: next ?? null, reason: describeError(err).message.slice(0, 200) })
     }
   }
   throw new Error(`[Gemini:${label}] All models exhausted (${GEMINI_FALLBACK_MODELS.join(" → ")}).`)

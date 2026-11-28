@@ -1,6 +1,7 @@
 import { tasks } from "@trigger.dev/sdk/v3"
 import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
+import { logger } from "@/lib/logger"
 import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
 import { confirmAiRun, releaseAiRun, reserveAiRun } from "@/lib/rate-limit"
 import { roomParticipant } from "@/lib/room-identity"
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     })
     runId = handle.id
   } catch (err) {
-    console.error("[ai/design] failed to trigger design-agent:", err)
+    logger.error("ai.design.trigger_failed", { projectId: project.id, err })
     await releaseAiRun(reservation.reservationId)
     return apiError(502, "Could not start the AI architect. Please try again.")
   }
