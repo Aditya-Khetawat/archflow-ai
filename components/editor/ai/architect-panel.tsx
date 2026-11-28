@@ -1,0 +1,176 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useEventListener, useMutation, useStorage, useUpdateMyPresence } from "@liveblocks/react"
+import { Bot, Loader2, Undo2 } from "lucide-react"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { restoreLatestSnapshot } from "@/lib/canvas-snapshots"
+import { MessageInput } from "@/components/editor/ai/message-input"
+import { RunTracker, startRun, type ActiveRun } from "@/components/editor/ai/run-tracker"
+
+const STARTER_PROMPTS = ["Design an e-commerce backend", "Create a chat app architecture", "Build a CI/CD pipeline"]
+const RUN_TIMEOUT_MS = 120_000
+
+export function ArchitectPanel({ roomId }: { roomId: string }) {
+  const [input, setInput] = useState("")
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [statusText, setStatusText] = useState("")
+  const [notice, setNotice] = useState<string | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const updateMyPresence = useUpdateMyPresence()
+
+  // Written server-side: the design route adds the prompt, the agent adds the reply.
+  const messages = useStorage((root) =>
+    Object.entries(root.architect ?? {})
+      .map(([id, m]) => ({ id, ...m }))
+      .sort((a, b) => a.createdAt - b.createdAt)
+  )
+  const canUndo = useStorage((root) => (root.snapshots ? Object.keys(root.snapshots).length > 0 : false))
+  const undoAiChange = useMutation(({ storage }) => restoreLatestSnapshot(storage), [])
+
+  const busy = starting || activeRun !== null
+
+  useEventListener(({ event }) => {
+    if (event.type === "ai-status") setStatusText(event.message)
+  })
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
+  }, [messages?.length])
+
+  useEffect(() => () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
+  }, [])
+
+  const finish = useCallback(
+    (status?: string) => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      setActiveRun(null)
+      setStatusText("")
+      updateMyPresence({ thinking: false })
+      // FAILED runs post their own reply; anything else ended before the agent could.
+      if (status && status !== "COMPLETED" && status !== "FAILED") {
+        setNotice("The AI run stopped unexpectedly. Your canvas was not changed.")
+      }
+    },
+    [updateMyPresence]
+  )
+
+  const send = async (prompt: string) => {
+    if (!prompt.trim() || busy) return
+    setInput("")
+    setNotice(null)
+    setStarting(true)
+    setStatusText("ArchFlow AI is analyzing your request…")
+    updateMyPresence({ thinking: true })
+    try {
+      const run = await startRun("/api/ai/design", { prompt, roomId }, "/api/ai/design/token")
+      setActiveRun(run)
+      timeoutRef.current = setTimeout(() => {
+        // UI reset only: the run may still finish, and its result will still appear.
+        finish()
+        setNotice("This is taking longer than expected. Any result will still appear when the run finishes.")
+      }, RUN_TIMEOUT_MS)
+    } catch (err) {
+      finish()
+      setNotice(err instanceof Error ? err.message : "Couldn't reach ArchFlow AI. Please try again.")
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      {activeRun && <RunTracker run={activeRun} onFinished={finish} />}
+
+      <ScrollArea className="flex-1" ref={scrollRef}>
+        <div className="px-4 pb-2 pt-3">
+          {!messages || messages.length === 0 ? (
+            <div className="flex flex-col items-center gap-5 py-8 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-ai/15">
+                <Bot className="h-6 w-6 text-accent-ai-text" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-text-primary">ArchFlow AI Architect</p>
+                <p className="mt-1 text-xs leading-5 text-text-muted">
+                  Describe your system and I&apos;ll design the architecture on the canvas.
+                </p>
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                {STARTER_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    onClick={() => setInput(prompt)}
+                    className="w-full rounded-full bg-bg-subtle px-4 py-2 text-left text-xs text-accent-ai-text transition-colors hover:bg-border-default"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ol className="flex flex-col gap-3 pb-2">
+              {messages.map((m) =>
+                m.role === "assistant" ? (
+                  <li key={m.id} className="flex justify-start gap-2">
+                    <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-ai/15">
+                      <Bot className="h-3 w-3 text-accent-ai-text" aria-hidden="true" />
+                    </span>
+                    <p className="max-w-[85%] rounded-2xl rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-accent-ai-text">
+                      {m.content}
+                    </p>
+                  </li>
+                ) : (
+                  <li key={m.id} className="flex flex-col items-end gap-0.5">
+                    <span className="text-[10px] text-text-faint">{m.sender}</span>
+                    <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#62C073] px-4 py-2.5 text-sm font-medium text-white">
+                      {m.content}
+                    </p>
+                  </li>
+                )
+              )}
+            </ol>
+          )}
+        </div>
+      </ScrollArea>
+
+      {busy && statusText && (
+        <div role="status" className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-accent-ai/20 bg-accent-ai/10 px-3 py-2 text-xs text-accent-ai-text">
+          <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+          <span className="truncate">{statusText}</span>
+        </div>
+      )}
+
+      {notice && !busy && (
+        <p role="alert" className="mx-3 mb-2 rounded-lg border border-state-warning/30 bg-state-warning/10 px-3 py-2 text-xs text-state-warning">
+          {notice}
+        </p>
+      )}
+
+      {canUndo && !busy && (
+        <div className="mx-3 mb-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => undoAiChange()}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-text-muted transition-colors hover:bg-bg-subtle hover:text-text-primary"
+          >
+            <Undo2 className="h-3 w-3" aria-hidden="true" />
+            Undo last AI change
+          </button>
+        </div>
+      )}
+
+      <MessageInput
+        value={input}
+        onChange={setInput}
+        onSubmit={() => send(input)}
+        placeholder="Describe your system…"
+        busy={busy}
+        busyLabel="Thinking…"
+        accent="ai"
+      />
+    </div>
+  )
+}

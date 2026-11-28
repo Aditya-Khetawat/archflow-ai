@@ -5,6 +5,7 @@ import { LiveObject } from "@liveblocks/client";
 import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
 import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
+import { appendMessageToRoot } from "@/lib/room-messages";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
 import { GEMINI_MAX_RETRIES, google, withGeminiFallback } from "@/lib/gemini";
@@ -13,6 +14,15 @@ export { MAX_SNAPSHOTS } from "@/lib/canvas-snapshots";
 
 const AI_USER_ID = "archflow-ai";
 const AI_USER_INFO = { name: "ArchFlow AI", avatar: "", color: "#6457f9" };
+const FAILURE_MESSAGE = "ArchFlow AI couldn't complete that request. Your canvas was not changed.";
+
+const assistantMessage = (content: string) => ({
+  sender: AI_USER_INFO.name,
+  senderId: AI_USER_ID,
+  role: "assistant" as const,
+  content,
+  createdAt: Date.now(),
+});
 
 const COLOR_NAMES = ["neutral", "blue", "purple", "orange", "red", "pink", "green", "teal"];
 
@@ -248,25 +258,29 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
 
     if (actions.length > 0) {
       await status(`Placing ${addCount} node${addCount !== 1 ? "s" : ""} on the canvas…`, "thinking");
-      await lb.mutateStorage(payload.roomId, ({ root }) => {
-        const flow = root.get("flow") as
-          | (StorageNode & { toJSON(): unknown })
-          | undefined;
-        if (!flow) return;
-        const nodes = flow.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
-        const edges = flow.get("edges") as LiveMapLike<LiveblocksEdge<CanvasEdge>> | undefined;
-        if (!nodes || !edges) return;
-
+    }
+    // One atomic write: snapshot, canvas changes and the reply land together.
+    await lb.mutateStorage(payload.roomId, ({ root }) => {
+      const flow = root.get("flow") as (StorageNode & { toJSON(): unknown }) | undefined;
+      const nodes = flow?.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
+      const edges = flow?.get("edges") as LiveMapLike<LiveblocksEdge<CanvasEdge>> | undefined;
+      if (flow && nodes && edges && actions.length > 0) {
         saveSnapshot(root, flow);
         for (const call of actions) applyToolCall(call, nodes, edges);
-      });
-    }
+      }
+      appendMessageToRoot(root, "architect", assistantMessage(summary));
+    });
 
     await status(summary, "complete");
     return { success: true, actionsApplied: actions.length, summary };
   } catch (error) {
     console.error("[design-agent] run failed; canvas left unchanged:", error);
-    await status("ArchFlow AI couldn't complete that request. Your canvas was not changed.", "error");
+    await lb
+      .mutateStorage(payload.roomId, ({ root }) => {
+        appendMessageToRoot(root, "architect", assistantMessage(FAILURE_MESSAGE));
+      })
+      .catch(() => {});
+    await status(FAILURE_MESSAGE, "error");
     throw error;
   } finally {
     await lb

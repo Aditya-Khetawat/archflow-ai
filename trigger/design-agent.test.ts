@@ -30,6 +30,11 @@ function nodeIds(root: AnyRoot) {
   return [...flow.get("nodes").keys()].sort()
 }
 
+function architectMessages(root: AnyRoot) {
+  const m = root.get("architect") as LiveMap<string, Lson> | undefined
+  return m ? [...m.values()] : []
+}
+
 function makeDeps(root: AnyRoot, generate: DesignAgentDeps["generate"]): DesignAgentDeps {
   return {
     liveblocks: {
@@ -60,7 +65,10 @@ describe("runDesignAgent", () => {
     await expect(runDesignAgent(payload, deps)).rejects.toThrow("429 quota exceeded")
 
     expect(nodeIds(root)).toEqual(["api", "user-db"])
-    expect(deps.liveblocks.mutateStorage).not.toHaveBeenCalled()
+    expect(root.get("snapshots")).toBeUndefined()
+    expect(architectMessages(root)).toEqual([
+      expect.objectContaining({ role: "assistant", senderId: "archflow-ai", content: expect.stringMatching(/not changed/) }),
+    ])
     expect(deps.liveblocks.broadcastEvent).toHaveBeenCalledWith(
       "room-1",
       expect.objectContaining({ type: "ai-status", status: "error" })
@@ -81,6 +89,17 @@ describe("runDesignAgent", () => {
     const flow = root.get("flow") as LiveObject<{ edges: LiveMap<string, Lson> }>
     expect([...flow.get("edges").keys()]).toEqual(["e1"])
     expect(result.summary).toBe("Added a cache.")
+  })
+
+  it("posts its summary to the AI conversation as the assistant", async () => {
+    const deps = makeDeps(root, async () => [
+      { toolName: "addNode", input: { id: "cache", label: "Redis", shape: "cylinder", colorIndex: 7, x: 0, y: 0 } },
+      { toolName: "finalizeDesign", input: { summary: "Added a cache." } },
+    ])
+    await runDesignAgent(payload, deps)
+    expect(architectMessages(root)).toEqual([
+      expect.objectContaining({ role: "assistant", sender: "ArchFlow AI", senderId: "archflow-ai", content: "Added a cache." }),
+    ])
   })
 
   it("saves a snapshot of the previous canvas before applying changes", async () => {

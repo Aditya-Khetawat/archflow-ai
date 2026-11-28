@@ -1,15 +1,11 @@
-import { createHash } from "node:crypto"
-import { currentUser } from "@clerk/nextjs/server"
 import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
 import { isDemoRoom } from "@/lib/demo"
 import { getLiveblocks, getUserColor } from "@/lib/liveblocks"
 import { getCurrentProjectIdentity, userHasProjectAccess } from "@/lib/project-access"
+import { roomParticipant } from "@/lib/room-identity"
 
 const bodySchema = z.object({ room: z.string().min(1) })
-
-/** Stable, non-reversible ID for the public demo room, so Clerk user IDs never reach other viewers. */
-const pseudonym = (userId: string) => createHash("sha256").update(userId).digest("hex").slice(0, 16)
 
 /**
  * Issues a Liveblocks access token for exactly one room, after checking project
@@ -26,36 +22,20 @@ export async function POST(request: Request) {
 
   const identity = await getCurrentProjectIdentity()
   const isMember = identity.userId ? await userHasProjectAccess(room, identity) : false
-  const isDemo = isDemoRoom(room)
 
   if (!isMember) {
-    if (isDemo) return demoViewerToken(room)
+    if (isDemoRoom(room)) return demoViewerToken(room)
     return identity.userId ? apiError(403, "Forbidden") : apiError(401, "Unauthorized")
   }
 
-  const userId = identity.userId!
-  const lb = getLiveblocks()
-  const session = isDemo
-    ? lb.prepareSession(`demo-member-${pseudonym(userId)}`, {
-        userInfo: { name: "Project owner", avatar: "", color: getUserColor(userId) },
-      })
-    : await memberSession(userId)
+  const me = await roomParticipant(identity.userId!, room)
+  const session = getLiveblocks().prepareSession(me.id, {
+    userInfo: { name: me.name, avatar: me.avatar, color: getUserColor(identity.userId!) },
+  })
   session.allow(room, session.FULL_ACCESS)
 
   const { status, body: token } = await session.authorize()
   return new Response(token, { status })
-}
-
-async function memberSession(userId: string) {
-  // Private rooms: collaborators already see each other's names and emails in the share dialog.
-  const user = await currentUser()
-  return getLiveblocks().prepareSession(userId, {
-    userInfo: {
-      name: user?.fullName ?? user?.primaryEmailAddress?.emailAddress ?? "Anonymous",
-      avatar: user?.imageUrl ?? "",
-      color: getUserColor(userId),
-    },
-  })
 }
 
 async function demoViewerToken(room: string) {

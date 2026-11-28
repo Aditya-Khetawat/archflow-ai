@@ -3,6 +3,8 @@ import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
 import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
 import { confirmAiRun, releaseAiRun, reserveAiRun } from "@/lib/rate-limit"
+import { roomParticipant } from "@/lib/room-identity"
+import { appendRoomMessage } from "@/lib/room-messages"
 import type { designAgent } from "@/trigger/design-agent"
 
 const bodySchema = z.object({
@@ -40,6 +42,16 @@ export async function POST(request: Request) {
   }
 
   await confirmAiRun(reservation.reservationId, runId)
+
+  // Shared conversation: everyone in the room sees the prompt; the agent posts the reply.
+  const me = await roomParticipant(identity.userId, project.id)
+  await appendRoomMessage(project.id, "architect", {
+    sender: me.name,
+    senderId: me.id,
+    role: "user",
+    content: prompt,
+    createdAt: Date.now(),
+  })
 
   return Response.json({ runId }, { status: 201 })
 }

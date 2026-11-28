@@ -16,12 +16,14 @@ declare global {
       }>;
       chat: LiveMap<string, {
         sender: string;
+        senderId?: string; // absent on messages written before server-side chat
         role: "user" | "assistant";
         content: string;
         createdAt: number; // ms since epoch
       }>;
       architect: LiveMap<string, {
         sender: string;
+        senderId?: string; // absent on messages written before server-side chat
         role: "user" | "assistant";
         content: string;
         createdAt: number; // ms since epoch

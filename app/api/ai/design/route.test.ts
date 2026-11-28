@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   reserve: vi.fn(),
   confirm: vi.fn(),
   release: vi.fn(),
+  appendMessage: vi.fn(),
   mutateStorage: vi.fn(),
   broadcastEvent: vi.fn(),
 }))
@@ -24,6 +25,10 @@ vi.mock("@/lib/rate-limit", () => ({
   confirmAiRun: mocks.confirm,
   releaseAiRun: mocks.release,
 }))
+vi.mock("@/lib/room-messages", () => ({ appendRoomMessage: mocks.appendMessage }))
+vi.mock("@/lib/room-identity", () => ({
+  roomParticipant: async (userId: string) => ({ id: userId, name: "Ana Owner", avatar: "" }),
+}))
 vi.mock("@trigger.dev/sdk/v3", () => ({ tasks: { trigger: mocks.trigger } }))
 vi.mock("@/lib/liveblocks", () => ({
   getLiveblocks: () => ({ mutateStorage: mocks.mutateStorage, broadcastEvent: mocks.broadcastEvent }),
@@ -39,6 +44,7 @@ describe("POST /api/ai/design", () => {
     mocks.reserve.mockResolvedValue({ ok: true, reservationId: "res_1" })
     mocks.confirm.mockResolvedValue(undefined)
     mocks.release.mockResolvedValue(undefined)
+    mocks.appendMessage.mockResolvedValue(undefined)
   })
 
   it("returns 401 when signed out", async () => {
@@ -98,5 +104,23 @@ describe("POST /api/ai/design", () => {
     const body = await res.json()
     expect(JSON.stringify(body)).not.toContain("tr_dev_secret")
     expect(mocks.release).toHaveBeenCalledWith("res_1")
+  })
+
+  it("records the prompt in the AI conversation, attributed to the signed-in user", async () => {
+    await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
+    expect(mocks.appendMessage).toHaveBeenCalledWith(
+      "room-1",
+      "architect",
+      expect.objectContaining({ role: "user", content: "design x", sender: "Ana Owner", senderId: OWNER.userId })
+    )
+  })
+
+  it("records nothing when the request is rejected", async () => {
+    mocks.reserve.mockResolvedValue({ ok: false, response: Response.json({ error: "limit" }, { status: 429 }) })
+    await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
+    mocks.identity.current = STRANGER
+    mocks.accessible.current = null
+    await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
+    expect(mocks.appendMessage).not.toHaveBeenCalled()
   })
 })
