@@ -10,15 +10,9 @@ export interface ProjectRow {
 
 export type DialogType = "create" | "rename" | "delete" | null
 
-function toSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-}
-
-function shortSuffix(): string {
-  return Math.random().toString(36).slice(2, 6)
+async function errorMessage(res: Response, fallback: string) {
+  const body = (await res.json().catch(() => ({}))) as { error?: string }
+  return body.error ?? fallback
 }
 
 export function useProjectActions() {
@@ -28,78 +22,60 @@ export function useProjectActions() {
   const [dialogType, setDialogType] = useState<DialogType>(null)
   const [activeProject, setActiveProject] = useState<ProjectRow | null>(null)
   const [name, setName] = useState("")
-  const [roomId, setRoomId] = useState("")
-  const [suffix, setSuffix] = useState("")
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const openCreate = () => {
-    const s = shortSuffix()
-    setSuffix(s)
-    setName("")
-    setRoomId("")
-    setActiveProject(null)
-    setDialogType("create")
-  }
-
-  const openRename = (project: ProjectRow) => {
-    setName(project.name)
-    setRoomId("")
+  const open = (type: DialogType, project: ProjectRow | null, initialName = "") => {
+    setDialogType(type)
     setActiveProject(project)
-    setDialogType("rename")
+    setName(initialName)
+    setError(null)
   }
 
-  const openDelete = (project: ProjectRow) => {
-    setActiveProject(project)
-    setDialogType("delete")
-  }
-
-  const close = () => {
-    setDialogType(null)
-    setActiveProject(null)
-    setName("")
-    setRoomId("")
-  }
+  const openCreate = () => open("create", null)
+  const openRename = (project: ProjectRow) => open("rename", project, project.name)
+  const openDelete = (project: ProjectRow) => open("delete", project)
+  const close = () => open(null, null)
 
   const handleNameChange = (value: string) => {
     setName(value)
-    const s = toSlug(value)
-    setRoomId(s ? `${s}-${suffix}` : "")
+    setError(null)
   }
 
   const submit = async () => {
     if (!name.trim() && dialogType !== "delete") return
     setLoading(true)
+    setError(null)
 
     try {
       if (dialogType === "create") {
-        const finalRoomId = roomId || `${toSlug(name.trim())}-${suffix}`
         const res = await fetch("/api/projects", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), id: finalRoomId }),
+          body: JSON.stringify({ name: name.trim() }),
         })
-        if (res.ok) {
-          const { project } = (await res.json()) as { project: { id: string } }
-          router.push(`/editor/${project.id}`)
-        }
+        if (!res.ok) return setError(await errorMessage(res, "Couldn't create the project."))
+        const { project } = (await res.json()) as { project: { id: string } }
+        router.push(`/editor/${project.id}`)
       } else if (dialogType === "rename" && activeProject) {
-        await fetch(`/api/projects/${activeProject.id}`, {
+        const res = await fetch(`/api/projects/${activeProject.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: name.trim() }),
         })
+        if (!res.ok) return setError(await errorMessage(res, "Couldn't rename the project."))
         close()
         router.refresh()
       } else if (dialogType === "delete" && activeProject) {
-        await fetch(`/api/projects/${activeProject.id}`, { method: "DELETE" })
+        const res = await fetch(`/api/projects/${activeProject.id}`, { method: "DELETE" })
+        if (!res.ok) return setError(await errorMessage(res, "Couldn't delete the project."))
         const isActive = pathname === `/editor/${activeProject.id}`
         close()
-        if (isActive) {
-          router.push("/editor")
-        } else {
-          router.refresh()
-        }
+        if (isActive) router.push("/editor")
+        else router.refresh()
       }
+    } catch {
+      setError("Network error. Please try again.")
     } finally {
       setLoading(false)
     }
@@ -109,8 +85,8 @@ export function useProjectActions() {
     dialogType,
     activeProject,
     name,
-    roomId,
     loading,
+    error,
     openCreate,
     openRename,
     openDelete,

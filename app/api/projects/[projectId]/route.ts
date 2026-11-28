@@ -1,4 +1,6 @@
 import { auth } from "@clerk/nextjs/server"
+import { del } from "@vercel/blob"
+import { getLiveblocks } from "@/lib/liveblocks"
 import { prisma } from "@/lib/prisma"
 import type { NextRequest } from "next/server"
 
@@ -44,7 +46,29 @@ export async function DELETE(
   if (!project) return Response.json({ error: "Not found" }, { status: 404 })
   if (project.ownerId !== userId) return Response.json({ error: "Forbidden" }, { status: 403 })
 
+  // Collect file URLs before the cascade removes the spec rows.
+  const specs = await prisma.projectSpec.findMany({
+    where: { projectId },
+    select: { filePath: true },
+  })
+  const blobUrls = [project.canvasBlobUrl, ...specs.map((s) => s.filePath)].filter(
+    (url): url is string => Boolean(url)
+  )
+
   await prisma.project.delete({ where: { id: projectId } })
+
+  // The project row is the source of truth and is gone; clean up everything that
+  // referenced it. Failures are logged rather than surfaced, since IDs are never reused.
+  const cleanup = await Promise.allSettled([
+    getLiveblocks().deleteRoom(projectId),
+    blobUrls.length ? del(blobUrls) : Promise.resolve(),
+    prisma.taskRun.deleteMany({ where: { projectId } }),
+  ])
+  for (const result of cleanup) {
+    if (result.status === "rejected") {
+      console.error(`[projects DELETE] cleanup failed for ${projectId}:`, result.reason)
+    }
+  }
 
   return new Response(null, { status: 204 })
 }

@@ -18,8 +18,8 @@ export function ProjectDialogs({
   dialogType,
   activeProject,
   name,
-  roomId,
   loading,
+  error,
   close,
   handleNameChange,
   submit,
@@ -43,12 +43,14 @@ export function ProjectDialogs({
             <Input
               placeholder="Project name"
               value={name}
+              maxLength={100}
               onChange={(e) => handleNameChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && name.trim()) submit()
+              }}
               autoFocus
             />
-            <p className="min-h-4 text-xs text-muted-foreground font-mono">
-              {roomId ? roomId : ""}
-            </p>
+            <ErrorText error={error} />
           </div>
 
           <DialogFooter showCloseButton>
@@ -77,6 +79,7 @@ export function ProjectDialogs({
             }}
             autoFocus
           />
+          <ErrorText error={error} />
 
           <DialogFooter showCloseButton>
             <Button onClick={submit} disabled={!name.trim() || loading}>
@@ -95,6 +98,7 @@ export function ProjectDialogs({
               cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          <ErrorText error={error} />
 
           <DialogFooter showCloseButton>
             <Button variant="destructive" onClick={submit} disabled={loading}>
@@ -104,5 +108,14 @@ export function ProjectDialogs({
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+function ErrorText({ error }: { error: string | null }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="text-xs text-state-error">
+      {error}
+    </p>
   )
 }
