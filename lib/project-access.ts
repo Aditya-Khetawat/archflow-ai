@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { auth, currentUser } from "@clerk/nextjs/server"
 import { prisma } from "@/lib/prisma"
 
@@ -6,24 +7,17 @@ export interface ProjectIdentity {
   primaryEmailAddress: string | null
 }
 
-export async function getCurrentProjectIdentity(): Promise<ProjectIdentity> {
+/** Cached per request, so pages and helpers can call it freely without repeating Clerk lookups. */
+export const getCurrentProjectIdentity = cache(async (): Promise<ProjectIdentity> => {
   const { userId } = await auth()
-
-  if (!userId) {
-    return {
-      userId: null,
-      primaryEmailAddress: null,
-    }
-  }
+  if (!userId) return { userId: null, primaryEmailAddress: null }
 
   const user = await currentUser()
-
   return {
     userId,
-    primaryEmailAddress:
-      user?.primaryEmailAddress?.emailAddress?.trim().toLowerCase() ?? null,
+    primaryEmailAddress: user?.primaryEmailAddress?.emailAddress?.trim().toLowerCase() ?? null,
   }
-}
+})
 
 export async function getAccessibleProject(
   projectId: string,

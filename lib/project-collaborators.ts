@@ -36,10 +36,6 @@ export function normalizeCollaboratorEmail(email: string) {
   return email.trim().toLowerCase()
 }
 
-export function isValidCollaboratorEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
 function getUserPrimaryEmail(user: ClerkUserLike) {
   const primary =
     user.emailAddresses.find(

@@ -15,16 +15,15 @@ export default async function EditorWorkspacePage(
   if (!identity.userId) redirect("/sign-in")
 
   const { roomId } = await props.params
-  const project = await getAccessibleProject(roomId, identity)
+  // Independent queries: run them together instead of one after the other.
+  const [project, { owned, shared }] = await Promise.all([
+    getAccessibleProject(roomId, identity),
+    getProjectsForUser(identity.userId, identity.primaryEmailAddress ?? ""),
+  ])
 
   if (!project) {
     return <AccessDenied />
   }
-
-  const { owned, shared } = await getProjectsForUser(
-    identity.userId,
-    identity.primaryEmailAddress ?? ""
-  )
 
   return (
     <EditorWorkspaceClient

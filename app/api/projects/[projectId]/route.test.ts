@@ -8,19 +8,20 @@ const mocks = vi.hoisted(() => ({
   specs: vi.fn(),
   deleteRoom: vi.fn(),
   delBlobs: vi.fn(),
+  update: vi.fn(),
 }))
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ userId: mocks.userId.current }) }))
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    project: { findUnique: mocks.findUnique, delete: mocks.deleteProject, update: vi.fn() },
+    project: { findUnique: mocks.findUnique, delete: mocks.deleteProject, update: mocks.update },
     projectSpec: { findMany: mocks.specs },
   },
 }))
 vi.mock("@/lib/liveblocks", () => ({ getLiveblocks: () => ({ deleteRoom: mocks.deleteRoom }) }))
 vi.mock("@vercel/blob", () => ({ del: mocks.delBlobs }))
 
-import { DELETE } from "./route"
+import { DELETE, PATCH } from "./route"
 
 const ctx = (projectId: string) => ({ params: Promise.resolve({ projectId }) })
 const del = (id: string) => DELETE(new Request(`http://localhost/api/projects/${id}`, { method: "DELETE" }) as never, ctx(id))
@@ -57,5 +58,42 @@ describe("DELETE /api/projects/[projectId]", () => {
     const res = await del("p1")
     expect(res.status).toBe(204)
     expect(mocks.deleteProject).toHaveBeenCalled()
+  })
+})
+
+describe("PATCH /api/projects/[projectId]", () => {
+  const patch = (body: unknown) =>
+    PATCH(
+      new Request("http://localhost/api/projects/p1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }) as never,
+      ctx("p1")
+    )
+
+  beforeEach(() => {
+    mocks.userId.current = OWNER.userId
+    mocks.findUnique.mockResolvedValue(project("p1"))
+    mocks.update.mockImplementation(async ({ data }) => ({ ...project("p1"), ...data }))
+  })
+
+  it("renames the project for its owner", async () => {
+    const res = await patch({ name: "  New name  " })
+    expect(res.status).toBe(200)
+    expect(mocks.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { name: "New name" } })
+  })
+
+  it("rejects names longer than 100 characters, like project creation does", async () => {
+    const res = await patch({ name: "x".repeat(101) })
+    expect(res.status).toBe(400)
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it("forbids non-owners", async () => {
+    mocks.userId.current = STRANGER.userId
+    const res = await patch({ name: "Hijacked" })
+    expect(res.status).toBe(403)
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 })

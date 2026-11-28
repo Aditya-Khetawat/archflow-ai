@@ -2,6 +2,12 @@ import { auth } from "@clerk/nextjs/server"
 import { del } from "@vercel/blob"
 import { getLiveblocks } from "@/lib/liveblocks"
 import { prisma } from "@/lib/prisma"
+import { parseBody } from "@/lib/api"
+import { z } from "zod"
+
+const renameSchema = z.object({
+  name: z.string().trim().min(1, "name is required").max(100, "Name must be 100 characters or fewer"),
+})
 import type { NextRequest } from "next/server"
 
 export async function PATCH(
@@ -17,17 +23,12 @@ export async function PATCH(
   if (!project) return Response.json({ error: "Not found" }, { status: 404 })
   if (project.ownerId !== userId) return Response.json({ error: "Forbidden" }, { status: 403 })
 
-  const body: unknown = await request.json().catch(() => ({}))
-  const name =
-    typeof body === "object" && body !== null && "name" in body && typeof (body as { name: unknown }).name === "string"
-      ? (body as { name: string }).name.trim()
-      : undefined
-
-  if (!name) return Response.json({ error: "name is required" }, { status: 400 })
+  const body = await parseBody(request, renameSchema)
+  if (!body.ok) return body.response
 
   const updated = await prisma.project.update({
     where: { id: projectId },
-    data: { name },
+    data: { name: body.data.name },
   })
 
   return Response.json({ project: updated })
