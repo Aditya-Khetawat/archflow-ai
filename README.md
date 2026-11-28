@@ -13,9 +13,9 @@ Describe a system in plain English. An AI agent plans the change as structured t
 ## Features
 
 - **Collaborative canvas:** six node shapes, labeled edges, live cursors and presence, multi-user undo/redo (React Flow + Liveblocks).
-- **AI architect:** natural-language edits to the diagram, applied atomically and reversible with *Undo last AI change*. Falls back across Gemini models on rate limits and timeouts.
+- **AI architect:** natural-language edits to the diagram, applied atomically and reversible with *Undo last AI change*. Fresh designs are auto-laid out, with edges routed between facing sides. Falls back across Gemini models when one is rate-limited, overloaded or slow.
 - **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
-- **Sharing:** invite collaborators by email; only owners can manage access.
+- **Team chat and sharing:** a shared chat per project; invite collaborators by email, and only owners can manage access.
 - **Starter templates:** microservices, event-driven, CI/CD.
 
 ## Tech stack
@@ -27,14 +27,14 @@ Describe a system in plain English. An AI agent plans the change as structured t
 | Realtime | Liveblocks (CRDT storage, presence) + React Flow |
 | Background jobs | Trigger.dev v4 |
 | AI | Google Gemini via the Vercel AI SDK (tool calling) |
-| Data | PostgreSQL + Prisma 7, Vercel Blob for spec files |
-| Quality | Vitest, ESLint, GitHub Actions |
+| Data | PostgreSQL + Prisma 7 |
+| Quality | Vitest, Playwright, ESLint, GitHub Actions, structured JSON logs |
 
 How the pieces fit together, the security model and the main design decisions are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Running locally
 
-Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI Studio, a Postgres database and Vercel Blob.
+Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI Studio and a Postgres database.
 
 1. Install dependencies (this also generates the Prisma client):
 
@@ -65,7 +65,7 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
    # Gemini (optional: GEMINI_MODELS=model-a,model-b overrides the fallback list)
    GOOGLE_GENERATIVE_AI_API_KEY=
 
-   # Vercel Blob (spec files)
+   # Optional: only needed to read specs and canvases saved before they moved to Postgres/Liveblocks
    BLOB_READ_WRITE_TOKEN=
 
    # Optional: public read-only demo at /demo (see below)
@@ -102,22 +102,35 @@ The owner keeps full edit access through the normal editor. Everyone in the demo
 | Command | What it does |
 |---|---|
 | `npm run dev` | Next.js dev server |
-| `npm test` | Vitest suite |
+| `npm test` | Unit and route tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests in a real browser (Playwright; see below) |
 | `npm run typecheck` | Generates route types, then `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 
-CI runs typecheck, lint, tests and a build on every push and pull request.
+CI runs typecheck, lint, unit tests and a build on every push and pull request.
+
+### End-to-end tests
+
+The Playwright suite signs in as a dedicated Clerk test user and drives the real app: creating projects, importing templates, undo, team chat, and two browsers editing the same canvas. It needs the dev server's environment plus a test user in your Clerk development instance:
+
+```bash
+E2E_CLERK_USER_EMAIL="someone+clerk_test@example.com"   # +clerk_test: Clerk's test-address convention
+E2E_CLERK_USER_PASSWORD=
+```
+
+Then run `npx playwright install chromium` once and `npm run test:e2e`. Tests create and delete their own projects.
 
 ## Project structure
 
 ```
 app/            Pages and API routes (projects, sharing, specs, AI, Liveblocks auth)
 components/     Editor UI: canvas, AI panel, dialogs; ui/ holds shadcn primitives
-hooks/          Client hooks (autosave, project actions, keyboard shortcuts)
-lib/            Server helpers: access checks, rate limiting, Gemini fallback, canvas snapshots, demo config
+hooks/          Client hooks (project actions and sharing, keyboard shortcuts)
+lib/            Access checks, rate limiting, Gemini fallback, diagram layout, canvas snapshots, room messages, logging
 scripts/        One-off scripts (demo seeding)
 trigger/        Trigger.dev tasks: design agent and spec generator
 prisma/         Schema and migrations
 types/          Shared canvas types
+e2e/            Playwright end-to-end tests
 ```

@@ -19,9 +19,9 @@ flowchart LR
 | Concern | Lives in | Why |
 |---|---|---|
 | Who owns a project, who it's shared with | Postgres `Project`, `ProjectCollaborator` | Relational, queried on every request |
-| The canvas, chat and AI conversation | Liveblocks room storage (CRDT) | Concurrent edits merge without conflicts; presence and cursors come for free |
+| The canvas, team chat and AI conversation | Liveblocks room storage (CRDT) | Concurrent edits merge without conflicts; presence and cursors come for free. This is the only copy of the canvas; there is no second autosave store to keep in sync. |
 | AI runs | Trigger.dev tasks, tracked in `TaskRun` | Generation takes 10–60 s, longer than a serverless request should live; runs are durable and observable |
-| Generated specs | Vercel Blob, indexed by `ProjectSpec` | Large text files don't belong in Postgres rows |
+| Generated specs | Postgres (`ProjectSpec.content`) | A few kilobytes of Markdown per spec; storing it with its metadata means one write and no second service in the critical path. Older specs are still read from Vercel Blob. |
 
 A project's ID is also its Liveblocks room ID.
 
@@ -40,15 +40,20 @@ Every route resolves the caller with Clerk, then checks project access in Postgr
 
 `trigger/design-agent.ts` → `runDesignAgent(payload, deps)`:
 
-1. Read the room's current canvas.
+1. Read the room's current canvas and describe it to the model compactly (one line per node and connection).
 2. Ask Gemini for a plan expressed as **tool calls** (`addNode`, `addEdge`, `moveNode`, `deleteNode`, …). The tools have no `execute`; the model only plans.
 3. Validate the plan against the graph (an edge must point at a node that exists or is being added).
-4. In a single storage mutation, **snapshot the current flow**, then apply the plan. Collaborators see one atomic change.
-5. On any failure, leave the canvas untouched and broadcast an error.
+4. Arrange it (`lib/diagram-layout.ts`): size nodes to their labels, lay out a fresh design left to right with dagre (the model's coordinates often overlap), keep the user's layout when extending, and attach each edge to the facing sides of its nodes.
+5. In a single storage mutation, **snapshot the current flow**, apply the plan and post the agent's reply to the conversation. Collaborators see one atomic change, and every client re-fits the view to it.
+6. On any failure, leave the canvas untouched and post an explanation instead.
 
 Snapshots (last 5) live in room storage. "Undo last AI change" restores the newest one as an ordinary collaborative edit (`lib/canvas-snapshots.ts`).
 
-`lib/gemini.ts` tries a list of models in order and moves to the next on rate limits, 5xx responses and timeouts. Override the list with `GEMINI_MODELS`.
+`lib/gemini.ts` tries a list of models in order and moves to the next on rate limits, overload, 5xx responses and timeouts, including errors the AI SDK wraps after its own retries. Override the list with `GEMINI_MODELS`.
+
+### Messages and undo
+
+Liveblocks undo/redo is per client and covers that client's storage writes. Team chat is written inside `room.history.disable()`, and AI prompts and replies are written server-side, so Ctrl+Z on the canvas never removes a message. A template import is one batched write, so one undo reverts it.
 
 ## Decisions
 
@@ -59,4 +64,9 @@ Snapshots (last 5) live in room storage. "Undo last AI change" restores the newe
 
 ## Testing
 
-`npm test` runs Vitest. Route handlers are tested with their external clients (Clerk, Prisma, Trigger.dev, Liveblocks) mocked at the module boundary. The agent and snapshot logic run against real Liveblocks `LiveObject`/`LiveMap` structures. CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests and a production build on every push.
+- **Unit and route tests (Vitest):** route handlers with their external clients (Clerk, Prisma, Trigger.dev, Liveblocks) mocked at the module boundary; the agent, layout, snapshot and message logic against real Liveblocks `LiveObject`/`LiveMap` structures. Run in CI with typecheck, lint and a production build on every push.
+- **End-to-end tests (Playwright):** a real browser signed in as a Clerk test user, against the real services: project creation, template import and undo, chat surviving undo, and two browsers collaborating on one canvas. They need real credentials, so they run locally (`npm run test:e2e`) rather than in CI.
+
+## Observability
+
+Server errors are logged as one JSON object per line (`lib/logger.ts`) with an event name and context such as `projectId`, so Vercel and Trigger.dev log search can filter on them.
