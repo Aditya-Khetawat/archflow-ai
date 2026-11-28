@@ -87,6 +87,25 @@ describe("POST /api/liveblocks-auth", () => {
       expect(mocks.allow).toHaveBeenCalledWith("demo-room", ["*:read"])
     })
 
+    it("never exposes a signed-in visitor's user ID to other viewers", async () => {
+      mocks.identity.current = STRANGER
+      mocks.hasAccess.current = false
+      await POST(jsonRequest("/api/liveblocks-auth", { room: "demo-room" }))
+      const viewerId = mocks.prepareSession.mock.calls[0][0] as string
+      expect(viewerId).not.toContain(STRANGER.userId)
+    })
+
+    it("shows members anonymously in the public demo room (no name, email or avatar)", async () => {
+      mocks.identity.current = OWNER
+      mocks.hasAccess.current = true
+      await POST(jsonRequest("/api/liveblocks-auth", { room: "demo-room" }))
+      const [sessionUserId, { userInfo }] = mocks.prepareSession.mock.calls[0]
+      expect(sessionUserId).not.toContain(OWNER.userId)
+      expect(userInfo).toEqual(expect.objectContaining({ name: "Project owner", avatar: "" }))
+      expect(JSON.stringify(userInfo)).not.toContain("@")
+      expect(mocks.allow).toHaveBeenCalledWith("demo-room", ["*:write"])
+    })
+
     it("still refuses signed-out visitors for every other room", async () => {
       mocks.identity.current = SIGNED_OUT
       const res = await POST(jsonRequest("/api/liveblocks-auth", { room: "p1" }))

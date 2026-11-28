@@ -95,7 +95,7 @@ Open http://localhost:3000.
 npx tsx --env-file=.env.local scripts/seed-demo.ts <owner-clerk-user-id>
 ```
 
-The owner keeps full edit access through the normal editor.
+The owner keeps full edit access through the normal editor. Everyone in the demo room appears anonymously, but treat its whole room as public: the canvas, AI conversation and team chat are all readable by visitors.
 
 ## Scripts
 
