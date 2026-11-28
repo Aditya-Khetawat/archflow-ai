@@ -60,3 +60,8 @@ next-env.d.ts
 /AGENTS.md
 /context/
 /docs/superpowers/
+
+# Playwright
+/e2e/.auth/
+/test-results/
+/playwright-report/

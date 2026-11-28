@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.ts"],
-    exclude: ["node_modules/**", ".next/**", ".trigger/**"],
+    exclude: ["node_modules/**", ".next/**", ".trigger/**", "e2e/**"],
     restoreMocks: true,
   },
 })
