@@ -3,6 +3,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { apiError, parseBody } from "@/lib/api"
 import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
+import { checkAiRateLimit } from "@/lib/rate-limit"
 import type { designAgent } from "@/trigger/design-agent"
 
 const bodySchema = z.object({
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
   // The room ID is the project ID; only owners and collaborators may run the agent on it.
   const project = await getAccessibleProject(roomId, identity)
   if (!project) return apiError(404, "Not found")
+
+  const limited = await checkAiRateLimit(identity.userId)
+  if (limited) return limited
 
   let runId: string
   try {

@@ -132,17 +132,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
   const [isSpecGenerating, setIsSpecGenerating] = useState(false)
   const [specRunId, setSpecRunId] = useState<string | null>(null)
   const [specPublicToken, setSpecPublicToken] = useState<string | null>(null)
-
-  // Canvas storage for spec generation context
-  // useStorage immutably serializes LiveMap as a plain readonly object, so use Object.values
-  const nodesArray = useStorage((root) => {
-    const m = root.flow?.nodes
-    return m ? Object.values(m) : []
-  })
-  const edgesArray = useStorage((root) => {
-    const m = root.flow?.edges
-    return m ? Object.values(m) : []
-  })
+  const [specError, setSpecError] = useState<string | null>(null)
 
   const self = useSelf()
   const updateMyPresence = useUpdateMyPresence()
@@ -210,8 +200,9 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
       setSpecRunId(null)
       setSpecPublicToken(null)
       if (status === "COMPLETED") {
-        console.log("[Frontend] Spec successfully generated and rendered")
         fetchSpecs()
+      } else {
+        setSpecError("Spec generation failed. Please try again.")
       }
     },
     [fetchSpecs]
@@ -266,22 +257,19 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
   const handleGenerateSpec = useCallback(async () => {
     if (isSpecGenerating) return
     setIsSpecGenerating(true)
-    console.log("[Frontend] Spec generation request started")
-
-    const nodes = nodesArray ?? []
-    const edges = edgesArray ?? []
-    const chatHistory = validatedChatMessages.map((msg) => ({
-      role: msg.role,
-      content: msg.content,
-    }))
+    setSpecError(null)
 
     try {
+      // The server reads the canvas and conversations from room storage itself.
       const res = await fetch("/api/ai/spec", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId, chatHistory, nodes, edges }),
+        body: JSON.stringify({ roomId }),
       })
-      if (!res.ok) throw new Error("Spec generation failed")
+      if (!res.ok) {
+        const { error } = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(error ?? "Spec generation failed. Please try again.")
+      }
       const { runId: newSpecRunId } = (await res.json()) as { runId: string }
       console.log("[Frontend] Spec task triggered, runId:", newSpecRunId)
 
@@ -309,9 +297,10 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
         clearTimeout(specSafetyTimeoutRef.current)
         specSafetyTimeoutRef.current = null
       }
+      setSpecError(err instanceof Error && err.message ? err.message : "Spec generation failed. Please try again.")
       setIsSpecGenerating(false)
     }
-  }, [isSpecGenerating, roomId, nodesArray, edgesArray, validatedChatMessages])
+  }, [isSpecGenerating, roomId])
 
   // Receive broadcast status events for real-time strip text
   useEventListener(({ event }) => {
@@ -873,6 +862,12 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
                 "Generate Spec"
               )}
             </Button>
+
+            {specError && (
+              <p role="alert" className="rounded-lg border border-state-error/30 bg-state-error/10 px-3 py-2 text-xs text-state-error">
+                {specError}
+              </p>
+            )}
 
             {specsLoading ? (
               <div className="flex flex-1 items-center justify-center">

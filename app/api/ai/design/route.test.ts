@@ -81,6 +81,13 @@ describe("POST /api/ai/design", () => {
     expect(mocks.trigger).not.toHaveBeenCalled()
   })
 
+  it("returns 429 and starts nothing when the user is over the AI rate limit", async () => {
+    mocks.taskRunCount.mockResolvedValue(1000)
+    const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
+    expect(res.status).toBe(429)
+    expect(mocks.trigger).not.toHaveBeenCalled()
+  })
+
   it("returns 502 with a safe message when the task cannot be started", async () => {
     mocks.trigger.mockRejectedValue(new Error("Invalid API key tr_dev_secret"))
     const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
