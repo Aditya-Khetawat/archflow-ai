@@ -10,9 +10,10 @@ interface CanvasRoomProps {
   pendingTemplate?: CanvasTemplate | null
   onTemplateImported?: () => void
   readOnly?: boolean
+  insets?: { left: number; right: number }
 }
 
-export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, readOnly }: CanvasRoomProps) {
+export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, readOnly, insets }: CanvasRoomProps) {
   return (
     <div className="h-full w-full">
       <ClientSideSuspense fallback={<CanvasLoading />}>
@@ -22,6 +23,7 @@ export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, rea
             pendingTemplate={pendingTemplate}
             onTemplateImported={onTemplateImported}
             readOnly={readOnly}
+            insets={insets}
           />
         </ReactFlowProvider>
       </ClientSideSuspense>

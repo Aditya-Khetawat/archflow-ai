@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef } from "react"
-import { useMyPresence, useRoom } from "@liveblocks/react"
+import { useEventListener, useMyPresence, useRoom } from "@liveblocks/react"
 import {
   ReactFlow,
   Background,
@@ -55,17 +55,35 @@ interface CanvasEditorProps {
   onTemplateImported?: () => void
   /** View-only canvas (public demo): no editing, saving or history. */
   readOnly?: boolean
+  /** Width in px covered by floating panels on each side; fitting the view keeps nodes clear of them. */
+  insets?: { left: number; right: number }
 }
 
 const noop = () => {}
 
-export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false }: CanvasEditorProps) {
+export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false, insets }: CanvasEditorProps) {
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
 
   const reactFlow = useReactFlow()
   const room = useRoom()
-  const { screenToFlowPosition, zoomIn, zoomOut, fitView } = reactFlow
+
+  const insetLeft = insets?.left ?? 0
+  const insetRight = insets?.right ?? 0
+  const fitToVisibleArea = useCallback(
+    (duration = 300) =>
+      reactFlow.fitView({
+        duration,
+        padding: { top: "48px", bottom: "96px", left: `${insetLeft + 32}px`, right: `${insetRight + 32}px` },
+      }),
+    [reactFlow, insetLeft, insetRight]
+  )
+
+  // Re-frame the diagram for everyone in the room when an AI change lands.
+  useEventListener(({ event }) => {
+    if (event.type === "ai-status" && event.status === "complete") setTimeout(() => fitToVisibleArea(400), 150)
+  })
+  const { screenToFlowPosition, zoomIn, zoomOut } = reactFlow
   const wrapperRef = useRef<HTMLDivElement>(null)
 
   // Keep stable refs to the latest nodes/edges so the import effect
@@ -89,7 +107,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
     })
 
     onTemplateImported?.()
-    setTimeout(() => fitView({ duration: 300 }), 120)
+    setTimeout(() => fitToVisibleArea(), 120)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingTemplate])
 
@@ -112,7 +130,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
         if (canvas.edges?.length) {
           onEdgesChange(canvas.edges.map((ed) => ({ type: "add" as const, item: ed })))
         }
-        setTimeout(() => fitView({ duration: 300 }), 120)
+        setTimeout(() => fitToVisibleArea(), 120)
       })
       .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -271,7 +289,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
       <CanvasControls
         onZoomIn={() => zoomIn({ duration: 200 })}
         onZoomOut={() => zoomOut({ duration: 200 })}
-        onFitView={() => fitView({ duration: 200 })}
+        onFitView={() => fitToVisibleArea(200)}
         onUndo={undo}
         onRedo={redo}
         canUndo={canUndo}

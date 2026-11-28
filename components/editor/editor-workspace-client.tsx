@@ -72,6 +72,7 @@ export function EditorWorkspaceClient({
               projectId={currentProject.id}
               pendingTemplate={pendingTemplate}
               onTemplateImported={() => setPendingTemplate(null)}
+              insets={{ left: sidebarOpen ? 300 : 0, right: aiSidebarOpen ? 348 : 0 }}
             />
           </main>
 

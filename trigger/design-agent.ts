@@ -6,6 +6,7 @@ import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
 import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
+import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
 import { GEMINI_MAX_RETRIES, google, withGeminiFallback } from "@/lib/gemini";
@@ -173,16 +174,99 @@ export interface DesignAgentDeps {
 
 type DesignPayload = { prompt: string; roomId: string; userId: string };
 
-function describeCanvas(doc: unknown): { context: string; nodeIds: Set<string> } {
-  const flow = (doc as { flow?: { nodes?: object; edges?: object } } | null)?.flow;
-  const nodeIds = new Set(Object.keys(flow?.nodes ?? {}));
-  if (nodeIds.size === 0) {
-    return { context: "The canvas is currently empty — create a fresh design.", nodeIds };
+type StoredNode = {
+  position?: { x: number; y: number };
+  width?: number;
+  height?: number;
+  data?: { label?: string; shape?: NodeShape };
+};
+type StoredEdge = { source: string; target: string; data?: { label?: string } };
+
+/** Compact text description of the canvas for the model, plus node boxes for layout. */
+function describeCanvas(doc: unknown): { context: string; nodeIds: Set<string>; boxes: Map<string, Box> } {
+  const flow = (doc as { flow?: { nodes?: Record<string, StoredNode>; edges?: Record<string, StoredEdge> } } | null)?.flow;
+  const nodes = Object.entries(flow?.nodes ?? {});
+  const boxes = new Map<string, Box>();
+  for (const [id, n] of nodes) {
+    const size = SHAPE_DEFAULTS[n.data?.shape ?? "rectangle"] ?? SHAPE_DEFAULTS.rectangle;
+    boxes.set(id, {
+      x: n.position?.x ?? 0,
+      y: n.position?.y ?? 0,
+      width: n.width ?? size.width,
+      height: n.height ?? size.height,
+    });
   }
+  const nodeIds = new Set(boxes.keys());
+  if (nodeIds.size === 0) {
+    return { context: "The canvas is currently empty — create a fresh design.", nodeIds, boxes };
+  }
+
+  const nodeLines = nodes.map(([id, n]) => {
+    const b = boxes.get(id)!;
+    return `- ${id}: ${n.data?.label ?? ""} (${n.data?.shape ?? "rectangle"}) at ${Math.round(b.x)},${Math.round(b.y)}`;
+  });
+  const edgeLines = Object.values(flow?.edges ?? {}).map(
+    (e) => `- ${e.source} -> ${e.target}${e.data?.label ? ` [${e.data.label}]` : ""}`
+  );
   return {
-    context: `Canvas has ${nodeIds.size} existing node(s). Current state:\n${JSON.stringify(flow, null, 2)}\nExtend or modify based on the request; only clear if explicitly asked.`,
+    context: [
+      `Canvas has ${nodeIds.size} existing node(s). Use these ids to modify them.`,
+      "Nodes:",
+      ...nodeLines,
+      "Connections:",
+      ...(edgeLines.length ? edgeLines : ["(none)"]),
+      "Extend or modify based on the request; only clear if explicitly asked.",
+    ].join("\n"),
     nodeIds,
+    boxes,
   };
+}
+
+/**
+ * Turns the model's plan into a tidy diagram: sizes nodes to their labels, lays out a
+ * fresh design (the model's own coordinates often overlap), keeps the user's layout
+ * when extending, and attaches every new edge to the facing sides of its nodes.
+ */
+function arrangePlan(actions: ToolCall[], existing: Map<string, Box>, fresh: boolean): ToolCall[] {
+  const boxes = new Map(existing);
+  const sized = actions.map((call) => {
+    if (call.toolName !== "addNode") return call;
+    const input = call.input as { label: string; shape: NodeShape };
+    return { ...call, input: { ...call.input, ...nodeSize(input.shape, input.label) } };
+  });
+
+  if (fresh) {
+    const adds = sized.filter((c) => c.toolName === "addNode").map((c) => c.input as { id: string; width: number; height: number });
+    const links = sized.filter((c) => c.toolName === "addEdge").map((c) => c.input as { source: string; target: string });
+    const positions = layoutGraph(adds, links);
+    for (const call of sized) {
+      if (call.toolName === "addNode") Object.assign(call.input, positions.get(String(call.input.id)));
+    }
+  }
+
+  return sized.map((call) => {
+    const input = call.input as Record<string, number | string>;
+    switch (call.toolName) {
+      case "addNode":
+        boxes.set(String(input.id), { x: +input.x, y: +input.y, width: +input.width, height: +input.height });
+        return call;
+      case "moveNode": {
+        const b = boxes.get(String(input.id));
+        if (b) boxes.set(String(input.id), { ...b, x: +input.x, y: +input.y });
+        return call;
+      }
+      case "deleteNode":
+        boxes.delete(String(input.id));
+        return call;
+      case "addEdge": {
+        const from = boxes.get(String(input.source));
+        const to = boxes.get(String(input.target));
+        return from && to ? { ...call, input: { ...call.input, ...pickHandles(from, to) } } : call;
+      }
+      default:
+        return call;
+    }
+  });
 }
 
 /** Keeps only tool calls that reference nodes which will exist when they run. */
@@ -240,7 +324,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
 
   try {
     const doc = await lb.getStorageDocument(payload.roomId, "json").catch(() => null);
-    const { context, nodeIds } = describeCanvas(doc);
+    const { context, nodeIds, boxes } = describeCanvas(doc);
 
     const toolCalls = await deps.generate({
       system: buildSystemPrompt(),
@@ -253,7 +337,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
     const summary =
       (toolCalls.find((c) => c.toolName === "finalizeDesign")?.input as { summary?: string } | undefined)
         ?.summary ?? "Design applied to canvas.";
-    const actions = validatePlan(toolCalls, nodeIds);
+    const actions = arrangePlan(validatePlan(toolCalls, nodeIds), boxes, nodeIds.size === 0);
     const addCount = actions.filter((c) => c.toolName === "addNode").length;
 
     if (actions.length > 0) {
@@ -336,17 +420,20 @@ function applyToolCall(
 
   switch (call.toolName) {
     case "addNode": {
-      const { id, label, shape, colorIndex, x, y } = input as {
+      const { id, label, shape, colorIndex, x, y, width, height } = input as {
         id: string;
         label: string;
         shape: NodeShape;
         colorIndex: number;
         x: number;
         y: number;
+        width?: number;
+        height?: number;
       };
       const ci = clampColor(colorIndex);
       const color = NODE_COLORS[ci];
-      const size = SHAPE_DEFAULTS[shape] ?? SHAPE_DEFAULTS.rectangle;
+      const fallback = SHAPE_DEFAULTS[shape] ?? SHAPE_DEFAULTS.rectangle;
+      const size = { width: width ?? fallback.width, height: height ?? fallback.height };
       nodes.set(
         id,
         LiveObject.from(
@@ -410,11 +497,13 @@ function applyToolCall(
     }
 
     case "addEdge": {
-      const { id, source, target, label } = input as {
+      const { id, source, target, label, sourceHandle, targetHandle } = input as {
         id: string;
         source: string;
         target: string;
         label?: string;
+        sourceHandle?: string;
+        targetHandle?: string;
       };
       edges.set(
         id,
@@ -424,8 +513,8 @@ function applyToolCall(
             type: "canvasEdge",
             source,
             target,
-            sourceHandle: null as string | null,
-            targetHandle: null as string | null,
+            sourceHandle: sourceHandle ?? null,
+            targetHandle: targetHandle ?? null,
             data: { label: label ?? "" },
             markerEnd: {
               type: "arrowclosed",

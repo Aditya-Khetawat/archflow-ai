@@ -91,6 +91,83 @@ describe("runDesignAgent", () => {
     expect(result.summary).toBe("Added a cache.")
   })
 
+  describe("layout", () => {
+    type StoredNode = { position: { x: number; y: number }; width: number; height: number }
+    type StoredEdge = { sourceHandle: string | null; targetHandle: string | null }
+    const flowJson = (r: AnyRoot) =>
+      (r.toJSON() as { flow: { nodes: Record<string, StoredNode>; edges: Record<string, StoredEdge> } }).flow
+    const addNode = (id: string, label: string, shape = "rectangle") => ({
+      toolName: "addNode" as const,
+      input: { id, label, shape, colorIndex: 1, x: 0, y: 0 },
+    })
+    const addEdge = (id: string, source: string, target: string) => ({
+      toolName: "addEdge" as const,
+      input: { id, source, target },
+    })
+
+    it("auto-lays out a fresh design so nodes don't overlap, even if the model stacks them", async () => {
+      const empty = makeRoom()
+      await runDesignAgent(
+        payload,
+        makeDeps(empty, async () => [
+          addNode("client", "Client"),
+          addNode("api", "API"),
+          addNode("db", "Database", "cylinder"),
+          addEdge("e1", "client", "api"),
+          addEdge("e2", "api", "db"),
+        ])
+      )
+      const nodes = Object.values(flowJson(empty).nodes)
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const [a, b] = [nodes[i], nodes[j]]
+          const overlap =
+            a.position.x < b.position.x + b.width && b.position.x < a.position.x + a.width &&
+            a.position.y < b.position.y + b.height && b.position.y < a.position.y + a.height
+          expect(overlap).toBe(false)
+        }
+      }
+    })
+
+    it("connects every new edge on facing sides instead of a default handle", async () => {
+      const empty = makeRoom()
+      await runDesignAgent(
+        payload,
+        makeDeps(empty, async () => [addNode("a", "A"), addNode("b", "B"), addEdge("e1", "a", "b")])
+      )
+      expect(flowJson(empty).edges.e1).toEqual(expect.objectContaining({ sourceHandle: "right", targetHandle: "left" }))
+    })
+
+    it("keeps the user's layout when extending an existing canvas", async () => {
+      await runDesignAgent(
+        payload,
+        makeDeps(root, async () => [{ toolName: "addNode", input: { id: "cache", label: "Cache", shape: "cylinder", colorIndex: 7, x: 500, y: 40 } }])
+      )
+      const nodes = flowJson(root).nodes
+      expect(nodes.api.position).toEqual({ x: 0, y: 0 })
+      expect(nodes.cache.position).toEqual({ x: 500, y: 40 })
+    })
+
+    it("widens nodes whose labels would otherwise be cut off", async () => {
+      const empty = makeRoom()
+      await runDesignAgent(payload, makeDeps(empty, async () => [addNode("w", "Payment Reconciliation Worker")]))
+      expect(flowJson(empty).nodes.w.width).toBeGreaterThan(160)
+    })
+  })
+
+  it("describes the canvas to the model compactly instead of dumping raw JSON", async () => {
+    let prompt = ""
+    await runDesignAgent(
+      payload,
+      makeDeps(root, async (args) => {
+        prompt = args.prompt
+        return [{ toolName: "finalizeDesign", input: { summary: "ok" } }]
+      })
+    )
+    expect(prompt).toContain("api: API (rectangle) at 0,0")
+    expect(prompt).not.toContain('"position"')
+  })
+
   it("posts its summary to the AI conversation as the assistant", async () => {
     const deps = makeDeps(root, async () => [
       { toolName: "addNode", input: { id: "cache", label: "Redis", shape: "cylinder", colorIndex: 7, x: 0, y: 0 } },
