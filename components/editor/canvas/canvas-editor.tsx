@@ -27,7 +27,6 @@ import { PresenceCursors } from "@/components/editor/canvas/presence-cursors"
 import { CollaboratorAvatars } from "@/components/editor/canvas/collaborator-avatars"
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
-import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { CanvasReadOnlyContext } from "@/components/editor/canvas/read-only-context"
 
 const nodeTypes = { canvasNode: CanvasNodeComponent }
@@ -54,15 +53,13 @@ interface CanvasEditorProps {
   projectId: string
   pendingTemplate?: CanvasTemplate | null
   onTemplateImported?: () => void
-  onSaveStatusChange?: (status: SaveStatus) => void
-  onSaveReady?: (saveFn: () => void) => void
   /** View-only canvas (public demo): no editing, saving or history. */
   readOnly?: boolean
 }
 
 const noop = () => {}
 
-export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, onSaveStatusChange, onSaveReady, readOnly = false }: CanvasEditorProps) {
+export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false }: CanvasEditorProps) {
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
 
@@ -99,7 +96,8 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingTemplate])
 
-  // Load saved canvas from Vercel Blob when room is empty on first mount.
+  // One-time restore for older projects: if the room is empty but a Blob snapshot
+  // from the previous autosave exists, load it. The canvas otherwise lives in Liveblocks.
   const didLoadRef = useRef(false)
   useEffect(() => {
     if (didLoadRef.current || readOnly) return
@@ -123,10 +121,6 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const { status: saveStatus, save } = useCanvasAutosave(projectId, nodes, edges, !readOnly)
-
-  useEffect(() => { onSaveStatusChange?.(saveStatus) }, [saveStatus, onSaveStatusChange])
-  useEffect(() => { onSaveReady?.(save) }, [save, onSaveReady])
 
   // Delete selected nodes/edges on Delete or Backspace via Liveblocks mutation helpers.
   const rfNodes = useNodes<CanvasNode>()
@@ -290,28 +284,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
       {!readOnly && <ShapePanel />}
       <PresenceCursors />
       <CollaboratorAvatars />
-      {!readOnly && <SaveStatusIndicator status={saveStatus} />}
     </div>
     </CanvasReadOnlyContext.Provider>
-  )
-}
-
-function SaveStatusIndicator({ status }: { status: SaveStatus }) {
-  if (status === "idle") return null
-  return (
-    <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2">
-      <span
-        className={
-          "rounded-full px-3 py-1 text-xs font-medium " +
-          (status === "saving"
-            ? "bg-bg-elevated text-text-faint"
-            : status === "saved"
-            ? "bg-bg-elevated text-text-secondary"
-            : "bg-bg-elevated text-red-400")
-        }
-      >
-        {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : "Save failed"}
-      </span>
-    </div>
   )
 }

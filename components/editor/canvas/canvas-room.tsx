@@ -4,18 +4,15 @@ import { ClientSideSuspense } from "@liveblocks/react"
 import { ReactFlowProvider } from "@xyflow/react"
 import { CanvasEditor } from "@/components/editor/canvas/canvas-editor"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
-import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 
 interface CanvasRoomProps {
   projectId: string
   pendingTemplate?: CanvasTemplate | null
   onTemplateImported?: () => void
-  onSaveStatusChange?: (status: SaveStatus) => void
-  onSaveReady?: (saveFn: () => void) => void
   readOnly?: boolean
 }
 
-export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, onSaveStatusChange, onSaveReady, readOnly }: CanvasRoomProps) {
+export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, readOnly }: CanvasRoomProps) {
   return (
     <div className="h-full w-full">
       <ClientSideSuspense fallback={<CanvasLoading />}>
@@ -24,8 +21,6 @@ export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, onS
             projectId={projectId}
             pendingTemplate={pendingTemplate}
             onTemplateImported={onTemplateImported}
-            onSaveStatusChange={onSaveStatusChange}
-            onSaveReady={onSaveReady}
             readOnly={readOnly}
           />
         </ReactFlowProvider>

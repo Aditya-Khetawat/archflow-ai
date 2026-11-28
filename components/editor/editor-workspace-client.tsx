@@ -2,15 +2,15 @@
 
 import { LiveObject, LiveMap } from "@liveblocks/client"
 import { LiveblocksProvider, RoomProvider } from "@liveblocks/react"
-import { useCallback, useRef, useState } from "react"
+import { useState } from "react"
 import { EditorNavbar } from "@/components/editor/editor-navbar"
-import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectShareDialog } from "@/components/editor/project-share-dialog"
 import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { CanvasRoom } from "@/components/editor/canvas/canvas-room"
+import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 
@@ -32,15 +32,11 @@ export function EditorWorkspaceClient({
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [pendingTemplate, setPendingTemplate] = useState<CanvasTemplate | null>(null)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
-  const saveFnRef = useRef<() => void>(() => {})
   const actions = useProjectActions()
 
-  const handleSaveStatusChange = useCallback((status: SaveStatus) => setSaveStatus(status), [])
-  const handleSaveReady = useCallback((fn: () => void) => { saveFnRef.current = fn }, [])
 
   return (
-    <LiveblocksProvider authEndpoint={async (room) => {
+    <LiveblocksProvider preventUnsavedChanges authEndpoint={async (room) => {
         const res = await fetch("/api/liveblocks-auth", {
           method: "POST",
           credentials: "include",
@@ -68,8 +64,7 @@ export function EditorWorkspaceClient({
             onToggleAiSidebar={() => setAiSidebarOpen((prev) => !prev)}
             onOpenShareDialog={() => setShareDialogOpen(true)}
             onOpenTemplates={() => setTemplatesOpen(true)}
-            saveStatus={saveStatus}
-            onSave={() => saveFnRef.current()}
+            status={<SyncStatus />}
           />
 
           <main className="relative min-h-0 flex-1 overflow-hidden">
@@ -77,8 +72,6 @@ export function EditorWorkspaceClient({
               projectId={currentProject.id}
               pendingTemplate={pendingTemplate}
               onTemplateImported={() => setPendingTemplate(null)}
-              onSaveStatusChange={handleSaveStatusChange}
-              onSaveReady={handleSaveReady}
             />
           </main>
 

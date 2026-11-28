@@ -1,25 +1,28 @@
-import { get, put } from "@vercel/blob"
+import { get } from "@vercel/blob"
+import { apiError } from "@/lib/api"
 import { prisma } from "@/lib/prisma"
 import { getCurrentProjectIdentity, userHasProjectAccess } from "@/lib/project-access"
-import type { NextRequest } from "next/server"
 
+/**
+ * Read-only access to the Blob snapshot older projects were autosaved to.
+ * The canvas now lives only in Liveblocks; this exists so an empty room can be
+ * restored from its last snapshot once.
+ */
 export async function GET(
-  _request: NextRequest,
-  ctx: RouteContext<"/api/projects/[projectId]/canvas">
+  _request: Request,
+  ctx: { params: Promise<{ projectId: string }> }
 ) {
+  const identity = await getCurrentProjectIdentity()
+  if (!identity.userId) return apiError(401, "Unauthorized")
+
+  const { projectId } = await ctx.params
+  if (!(await userHasProjectAccess(projectId, identity))) return apiError(404, "Not found")
+
   try {
-    const identity = await getCurrentProjectIdentity()
-    if (!identity.userId) return Response.json({ error: "Unauthorized" }, { status: 401 })
-
-    const { projectId } = await ctx.params
-    const hasAccess = await userHasProjectAccess(projectId, identity)
-    if (!hasAccess) return Response.json({ error: "Not found" }, { status: 404 })
-
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: { canvasBlobUrl: true },
     })
-
     if (!project?.canvasBlobUrl) return Response.json({ canvas: null })
 
     const result = await get(project.canvasBlobUrl, { access: "private" })
@@ -28,41 +31,7 @@ export async function GET(
     const canvas: unknown = await new Response(result.stream).json()
     return Response.json({ canvas })
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    console.error("[canvas GET]", message)
-    return Response.json({ error: "Failed to load canvas", detail: message }, { status: 500 })
-  }
-}
-
-export async function PUT(
-  request: NextRequest,
-  ctx: RouteContext<"/api/projects/[projectId]/canvas">
-) {
-  try {
-    const identity = await getCurrentProjectIdentity()
-    if (!identity.userId) return Response.json({ error: "Unauthorized" }, { status: 401 })
-
-    const { projectId } = await ctx.params
-    const hasAccess = await userHasProjectAccess(projectId, identity)
-    if (!hasAccess) return Response.json({ error: "Not found" }, { status: 404 })
-
-    const body: unknown = await request.json().catch(() => ({}))
-    const blob = await put(`canvas/${projectId}.json`, JSON.stringify(body), {
-      access: "private",
-      contentType: "application/json",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
-
-    await prisma.project.update({
-      where: { id: projectId },
-      data: { canvasBlobUrl: blob.url },
-    })
-
-    return Response.json({ url: blob.url })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    console.error("[canvas PUT]", message)
-    return Response.json({ error: "Failed to save canvas", detail: message }, { status: 500 })
+    console.error("[canvas GET] failed to read legacy snapshot:", err)
+    return apiError(500, "Failed to load the saved canvas")
   }
 }
