@@ -27,6 +27,19 @@ describe("withGeminiFallback", () => {
     await expect(withGeminiFallback(fn)).resolves.toBe(`ok:${GEMINI_FALLBACK_MODELS[2]}`)
   })
 
+  it("falls back when the AI SDK wraps an overloaded-model error in a RetryError", async () => {
+    // Shape of the AI SDK's AI_RetryError after its own retries are exhausted.
+    const retryError = Object.assign(
+      new Error("Failed after 3 attempts. Last error: This model is currently experiencing high demand."),
+      { name: "AI_RetryError", lastError: httpError(503, "This model is currently experiencing high demand.") }
+    )
+    const fn = vi
+      .fn<(model: string) => Promise<string>>()
+      .mockRejectedValueOnce(retryError)
+      .mockImplementation(async (model) => `ok:${model}`)
+    await expect(withGeminiFallback(fn)).resolves.toBe(`ok:${GEMINI_FALLBACK_MODELS[1]}`)
+  })
+
   it("rethrows non-transient errors immediately without trying other models", async () => {
     const fn = vi.fn(async () => {
       throw httpError(400, "Invalid argument")

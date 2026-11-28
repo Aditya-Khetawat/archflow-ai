@@ -22,13 +22,10 @@ const DEFAULT_MODELS = [
 export const GEMINI_FALLBACK_MODELS: readonly string[] =
   process.env.GEMINI_MODELS?.split(",").map((m) => m.trim()).filter(Boolean) ?? DEFAULT_MODELS
 
+type ErrorLike = { status?: number; statusCode?: number; name?: string; message?: string; lastError?: unknown }
+
 function describeError(err: unknown) {
-  const e = (typeof err === "object" && err !== null ? err : {}) as {
-    status?: number
-    statusCode?: number
-    name?: string
-    message?: string
-  }
+  const e = (typeof err === "object" && err !== null ? err : {}) as ErrorLike
   return {
     status: e.status ?? e.statusCode,
     name: e.name,
@@ -36,17 +33,29 @@ function describeError(err: unknown) {
   }
 }
 
-/** Rate limits, quota, 5xx and timeouts: another model may succeed. */
-function isTransient(err: unknown) {
+/** Rate limits, quota, overload, 5xx and timeouts: another model may succeed. */
+function isTransient(err: unknown): boolean {
+  // The AI SDK retries internally, then wraps the final failure in AI_RetryError.
+  const lastError = (err as ErrorLike | null)?.lastError
+  if (lastError && isTransient(lastError)) return true
+
   const { status, name, message } = describeError(err)
   return (
     status === 429 ||
     status === 500 ||
     status === 503 ||
     name === "AbortError" ||
-    ["rate limit", "quota", "fetch failed", "timeout", "aborted"].some((s) => message.includes(s))
+    ["rate limit", "quota", "fetch failed", "timeout", "aborted", "high demand", "overloaded", "unavailable"].some(
+      (s) => message.includes(s)
+    )
   )
 }
+
+/**
+ * Per-model SDK retries. Kept low because withGeminiFallback already moves to the
+ * next model; three retries against an overloaded model only add latency.
+ */
+export const GEMINI_MAX_RETRIES = 1
 
 /**
  * Runs `fn` with each model in GEMINI_FALLBACK_MODELS until one succeeds.

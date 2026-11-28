@@ -40,13 +40,7 @@ const TERMINAL_STATUSES = [
 
 interface SpecItem {
   id: string
-  filePath: string
   createdAt: string
-}
-
-function getFilename(filePath: string): string {
-  const clean = filePath.split("?")[0]
-  return clean.split("/").at(-1) ?? "spec.md"
 }
 
 function formatSpecDate(date: string): string {
@@ -516,7 +510,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
         >
           <DialogHeader>
             <DialogTitle className="pr-6 text-sm font-medium text-text-primary">
-              {selectedSpec ? getFilename(selectedSpec.filePath) : "Spec Preview"}
+              {selectedSpec ? `Technical spec, ${formatSpecDate(selectedSpec.createdAt)}` : "Technical spec"}
             </DialogTitle>
           </DialogHeader>
 
@@ -888,7 +882,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-medium text-text-primary">
-                          {getFilename(spec.filePath)}
+                          Technical spec
                         </p>
                         <p className="text-[10px] text-text-faint">
                           {formatSpecDate(spec.createdAt)}

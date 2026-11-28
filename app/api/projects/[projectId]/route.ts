@@ -57,12 +57,11 @@ export async function DELETE(
 
   await prisma.project.delete({ where: { id: projectId } })
 
-  // The project row is the source of truth and is gone; clean up everything that
-  // referenced it. Failures are logged rather than surfaced, since IDs are never reused.
+  // The project row is gone (task runs, specs and collaborators cascade in the database).
+  // Clean up external copies too; failures are logged, since IDs are never reused.
   const cleanup = await Promise.allSettled([
     getLiveblocks().deleteRoom(projectId),
     blobUrls.length ? del(blobUrls) : Promise.resolve(),
-    prisma.taskRun.deleteMany({ where: { projectId } }),
   ])
   for (const result of cleanup) {
     if (result.status === "rejected") {

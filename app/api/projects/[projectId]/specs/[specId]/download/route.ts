@@ -1,34 +1,17 @@
-import { get } from "@vercel/blob"
-import { prisma } from "@/lib/prisma"
-import { getCurrentProjectIdentity, userHasProjectAccess } from "@/lib/project-access"
-import type { NextRequest } from "next/server"
+import { loadAccessibleSpec } from "@/lib/specs"
 
 export async function GET(
-  _request: NextRequest,
+  _request: Request,
   ctx: { params: Promise<{ projectId: string; specId: string }> }
 ) {
-  const identity = await getCurrentProjectIdentity()
-  if (!identity.userId) return Response.json({ error: "Unauthorized" }, { status: 401 })
-
   const { projectId, specId } = await ctx.params
+  const spec = await loadAccessibleSpec(projectId, specId)
+  if (!spec.ok) return spec.response
 
-  const hasAccess = await userHasProjectAccess(projectId, identity)
-  if (!hasAccess) return Response.json({ error: "Not found" }, { status: 404 })
-
-  const spec = await prisma.projectSpec.findFirst({
-    where: { id: specId, projectId },
-  })
-  if (!spec) return Response.json({ error: "Not found" }, { status: 404 })
-
-  const result = await get(spec.filePath, { access: "private" })
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    return Response.json({ error: "File not found" }, { status: 404 })
-  }
-
-  return new Response(result.stream, {
+  return new Response(spec.markdown, {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": `attachment; filename="spec-${specId}.md"`,
+      "Content-Disposition": `attachment; filename="${spec.filename}"`,
     },
   })
 }

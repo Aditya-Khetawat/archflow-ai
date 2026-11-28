@@ -17,7 +17,7 @@ export async function GET(
   const specs = await prisma.projectSpec.findMany({
     where: { projectId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, filePath: true, createdAt: true },
+    select: { id: true, createdAt: true },
   })
 
   return Response.json(specs)

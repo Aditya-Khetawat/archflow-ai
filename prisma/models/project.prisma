@@ -15,6 +15,7 @@ model Project {
 
   collaborators ProjectCollaborator[]
   specs         ProjectSpec[]
+  taskRuns      TaskRun[]
 
   @@index([ownerId])
   @@index([createdAt])
@@ -27,14 +28,19 @@ model TaskRun {
   userId    String
   createdAt DateTime @default(now())
 
-  @@index([runId])
-  @@index([userId, projectId])
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([userId, createdAt]) // per-user AI rate limit window
 }
 
 model ProjectSpec {
   id        String   @id @default(cuid())
   projectId String
-  filePath  String
+  /// Markdown body. Null only for specs created before specs moved into Postgres.
+  content   String?
+  /// Legacy Vercel Blob URL for older specs; new specs don't use Blob.
+  filePath  String?
   createdAt DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

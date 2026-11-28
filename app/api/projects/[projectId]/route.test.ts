@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   deleteProject: vi.fn(),
   specs: vi.fn(),
-  deleteTaskRuns: vi.fn(),
   deleteRoom: vi.fn(),
   delBlobs: vi.fn(),
 }))
@@ -16,7 +15,6 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     project: { findUnique: mocks.findUnique, delete: mocks.deleteProject, update: vi.fn() },
     projectSpec: { findMany: mocks.specs },
-    taskRun: { deleteMany: mocks.deleteTaskRuns },
   },
 }))
 vi.mock("@/lib/liveblocks", () => ({ getLiveblocks: () => ({ deleteRoom: mocks.deleteRoom }) }))
@@ -33,7 +31,6 @@ describe("DELETE /api/projects/[projectId]", () => {
     mocks.findUnique.mockResolvedValue({ ...project("p1"), canvasBlobUrl: "https://blob/canvas/p1.json" })
     mocks.specs.mockResolvedValue([{ filePath: "https://blob/specs/p1/1.md" }])
     mocks.deleteProject.mockResolvedValue({})
-    mocks.deleteTaskRuns.mockResolvedValue({ count: 2 })
     mocks.deleteRoom.mockResolvedValue(undefined)
     mocks.delBlobs.mockResolvedValue(undefined)
   })
@@ -46,13 +43,12 @@ describe("DELETE /api/projects/[projectId]", () => {
     expect(mocks.deleteRoom).not.toHaveBeenCalled()
   })
 
-  it("removes the realtime room, stored files and task runs along with the project", async () => {
+  it("removes the realtime room and stored files along with the project", async () => {
     const res = await del("p1")
     expect(res.status).toBe(204)
     expect(mocks.deleteProject).toHaveBeenCalledWith({ where: { id: "p1" } })
     expect(mocks.deleteRoom).toHaveBeenCalledWith("p1")
     expect(mocks.delBlobs).toHaveBeenCalledWith(["https://blob/canvas/p1.json", "https://blob/specs/p1/1.md"])
-    expect(mocks.deleteTaskRuns).toHaveBeenCalledWith({ where: { projectId: "p1" } })
   })
 
   it("still succeeds when external cleanup fails (the project row is already gone)", async () => {

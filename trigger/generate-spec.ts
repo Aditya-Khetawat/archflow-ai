@@ -1,9 +1,8 @@
 import { schemaTask, metadata, logger } from "@trigger.dev/sdk/v3"
 import { generateText } from "ai"
 import { z } from "zod"
-import { put } from "@vercel/blob"
 import { prisma } from "@/lib/prisma"
-import { google, withGeminiFallback } from "@/lib/gemini"
+import { GEMINI_MAX_RETRIES, google, withGeminiFallback } from "@/lib/gemini"
 
 
 const chatMessageSchema = z.object({
@@ -94,56 +93,56 @@ Structure the spec as follows:
 
 Write in clear, professional technical language. Use Markdown headers, bullet points, and code blocks where appropriate. Be specific and actionable.`
 
+type SpecPayload = z.infer<typeof payloadSchema>
+
+/** Generates the spec and stores it in Postgres. Nothing is saved if generation fails. */
+export async function createSpec(
+  payload: SpecPayload,
+  deps: { generate: (prompt: string) => Promise<string> }
+): Promise<{ specId: string; length: number }> {
+  const markdown = (await deps.generate(buildContext(payload.nodes, payload.edges, payload.chatHistory))).trim()
+  if (!markdown) throw new Error("The model returned an empty spec.")
+
+  const record = await prisma.projectSpec.create({
+    data: { projectId: payload.projectId, content: markdown },
+    select: { id: true },
+  })
+  return { specId: record.id, length: markdown.length }
+}
+
 export const generateSpec = schemaTask({
   id: "generate-spec",
   schema: payloadSchema,
   retry: { maxAttempts: 1 }, // model fallback happens inside withGeminiFallback
   run: async (payload) => {
-    const step = async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
-      try {
-        return await fn()
-      } catch (err) {
-        logger.error(`generate-spec: ${name} failed`, {
-          projectId: payload.projectId,
-          error: err instanceof Error ? err.message : String(err),
-        })
-        throw err
-      }
-    }
-
     metadata.set("status", "generating")
-    const context = buildContext(payload.nodes, payload.edges, payload.chatHistory)
-    const spec = await step("generation", async () => {
-      const result = await withGeminiFallback(
-        (model) =>
-          generateText({
-            model: google(model),
-            system: SYSTEM_PROMPT,
-            prompt: context,
-            abortSignal: AbortSignal.timeout(60_000),
-          }),
-        "generate-spec"
-      )
-      return result.text
-    })
-
-    metadata.set("status", "uploading")
-    const blob = await step("upload", () =>
-      put(`specs/${payload.projectId}/${Date.now()}.md`, spec, {
-        access: "private",
-        contentType: "text/markdown",
-        addRandomSuffix: false,
-        allowOverwrite: true,
+    try {
+      const { specId, length } = await createSpec(payload, {
+        generate: async (prompt) => {
+          const result = await withGeminiFallback(
+            (model) =>
+              generateText({
+                model: google(model),
+                maxRetries: GEMINI_MAX_RETRIES,
+                system: SYSTEM_PROMPT,
+                prompt,
+                abortSignal: AbortSignal.timeout(60_000),
+              }),
+            "generate-spec"
+          )
+          return result.text
+        },
       })
-    )
-
-    const record = await step("save", () =>
-      prisma.projectSpec.create({ data: { projectId: payload.projectId, filePath: blob.url } })
-    )
-
-    metadata.set("status", "complete")
-    metadata.set("specId", record.id)
-    logger.info("generate-spec completed", { projectId: payload.projectId, specId: record.id, specLength: spec.length })
-    return { spec, specId: record.id }
+      metadata.set("status", "complete")
+      metadata.set("specId", specId)
+      logger.info("generate-spec completed", { projectId: payload.projectId, specId, length })
+      return { specId }
+    } catch (err) {
+      logger.error("generate-spec failed", {
+        projectId: payload.projectId,
+        error: err instanceof Error ? err.message : String(err),
+      })
+      throw err
+    }
   },
 })

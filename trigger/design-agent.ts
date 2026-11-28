@@ -7,7 +7,7 @@ import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
-import { google, withGeminiFallback } from "@/lib/gemini";
+import { GEMINI_MAX_RETRIES, google, withGeminiFallback } from "@/lib/gemini";
 
 export { MAX_SNAPSHOTS } from "@/lib/canvas-snapshots";
 
@@ -291,6 +291,7 @@ export const designAgent = task({
           (model) =>
             generateText({
               model: google(model),
+              maxRetries: GEMINI_MAX_RETRIES,
               system,
               prompt,
               tools: canvasTools,
