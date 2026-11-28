@@ -70,13 +70,11 @@ function RunTracker({ runId, publicToken, onTerminal }: RunTrackerProps) {
   const firedRef = useRef(false)
 
   useEffect(() => {
-    if (!run) return
-    console.log(`[Frontend] Task status for ${runId}: ${run.status}`)
-    if (firedRef.current) return
+    if (!run || firedRef.current) return
     if (!(TERMINAL_STATUSES as readonly string[]).includes(run.status)) return
     firedRef.current = true
     onTerminal(run.status, run.output)
-  }, [run?.status, run?.id, onTerminal, runId])
+  }, [run, onTerminal])
 
   return null
 }
@@ -123,8 +121,8 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
   }, [])
 
   // Spec state
-  const [specs, setSpecs] = useState<SpecItem[]>([])
-  const [specsLoading, setSpecsLoading] = useState(false)
+  // null = not loaded yet
+  const [specs, setSpecs] = useState<SpecItem[] | null>(null)
   const [selectedSpec, setSelectedSpec] = useState<SpecItem | null>(null)
   const [specContent, setSpecContent] = useState<string | null>(null)
   const [specContentLoading, setSpecContentLoading] = useState(false)
@@ -174,12 +172,10 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
   )
 
   const fetchSpecs = useCallback(() => {
-    setSpecsLoading(true)
     fetch(`/api/projects/${projectId}/specs`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data: unknown) => setSpecs(Array.isArray(data) ? (data as SpecItem[]) : []))
       .catch(() => setSpecs([]))
-      .finally(() => setSpecsLoading(false))
   }, [projectId])
 
   // Fetch specs when sidebar opens
@@ -869,7 +865,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
               </p>
             )}
 
-            {specsLoading ? (
+            {specs === null ? (
               <div className="flex flex-1 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
               </div>

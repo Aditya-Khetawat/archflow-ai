@@ -3,7 +3,7 @@ import { generateText } from "ai"
 import { z } from "zod"
 import { put } from "@vercel/blob"
 import { prisma } from "@/lib/prisma"
-import { google, GEMINI_MODEL, withGeminiFallback, initializeGemini } from "@/lib/gemini"
+import { google, withGeminiFallback } from "@/lib/gemini"
 
 
 const chatMessageSchema = z.object({
@@ -97,110 +97,53 @@ Write in clear, professional technical language. Use Markdown headers, bullet po
 export const generateSpec = schemaTask({
   id: "generate-spec",
   schema: payloadSchema,
-  retry: { maxAttempts: 1 }, // Trigger.dev retry disabled — withRetry() handles retries with correct delay
+  retry: { maxAttempts: 1 }, // model fallback happens inside withGeminiFallback
   run: async (payload) => {
-    try {
-      logger.info("=== generate-spec task started ===", {
-        projectId: payload.projectId,
-        nodeCount: payload.nodes.length,
-        edgeCount: payload.edges.length,
-      })
-
-      // Step 1: Init Gemini
-      logger.info("Step 1: Initializing Gemini...")
+    const step = async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
       try {
-        await initializeGemini(false)
-        logger.info("Step 1: Gemini initialized OK, model:", { model: GEMINI_MODEL })
-      } catch (err: any) {
-        logger.error("Step 1 FAILED: Gemini init error", { error: err.message || String(err) })
+        return await fn()
+      } catch (err) {
+        logger.error(`generate-spec: ${name} failed`, {
+          projectId: payload.projectId,
+          error: err instanceof Error ? err.message : String(err),
+        })
         throw err
       }
+    }
 
-      metadata.set("status", "generating")
-
-      // Step 2: Build context
-      logger.info("Step 2: Building context...")
-      const context = buildContext(payload.nodes, payload.edges, payload.chatHistory)
-      logger.info("Step 2: Context built", { contextLength: context.length })
-
-      // Step 3: Gemini call with automatic model fallback
-      logger.info(`Step 3: Calling Gemini (primary model: "${GEMINI_MODEL}")...`)
-      let spec: string
-      try {
-        const result = await withGeminiFallback(async (model) => {
-          const tsRequest = new Date().toISOString()
-          logger.info(`[GEMINI_TIMELINE] generate-spec REQUEST sent`, { model, timestamp: tsRequest })
-          const r = await generateText({
+    metadata.set("status", "generating")
+    const context = buildContext(payload.nodes, payload.edges, payload.chatHistory)
+    const spec = await step("generation", async () => {
+      const result = await withGeminiFallback(
+        (model) =>
+          generateText({
             model: google(model),
             system: SYSTEM_PROMPT,
             prompt: context,
-            abortSignal: AbortSignal.timeout(60000),
-          })
-          const tsResponse = new Date().toISOString()
-          logger.info(`[GEMINI_TIMELINE] generate-spec RESPONSE received`, { model, timestamp: tsResponse, textLength: r.text.length })
-          return r
-        }, "generate-spec")
-        spec = result.text
-        logger.info("Step 3: Gemini response received", { specLength: spec.length })
-      } catch (err: any) {
-        logger.error("Step 3 FAILED: Gemini call error", {
-          error: err.message || String(err),
-          status: err?.status,
-          cause: err?.cause?.message,
-        })
-        throw err
-      }
+            abortSignal: AbortSignal.timeout(60_000),
+          }),
+        "generate-spec"
+      )
+      return result.text
+    })
 
-      metadata.set("status", "uploading")
-
-      // Step 4: Upload to Vercel Blob
-      logger.info("Step 4: Uploading spec to Vercel Blob...")
-      let blob: Awaited<ReturnType<typeof put>>
-      try {
-        blob = await put(
-          `specs/${payload.projectId}/${Date.now()}.md`,
-          spec,
-          {
-            access: "private",
-            contentType: "text/markdown",
-            addRandomSuffix: false,
-            allowOverwrite: true,
-          }
-        )
-        logger.info("Step 4: Blob uploaded OK", { url: blob.url })
-      } catch (err: any) {
-        logger.error("Step 4 FAILED: Blob upload error", { error: err.message || String(err) })
-        throw err
-      }
-
-      // Step 5: Save to DB
-      logger.info("Step 5: Saving spec record to DB...")
-      let record: { id: string }
-      try {
-        record = await prisma.projectSpec.create({
-          data: {
-            projectId: payload.projectId,
-            filePath: blob.url,
-          },
-        })
-        logger.info("Step 5: DB record created", { specId: record.id })
-      } catch (err: any) {
-        logger.error("Step 5 FAILED: DB write error", { error: err.message || String(err) })
-        throw err
-      }
-
-      metadata.set("status", "complete")
-      metadata.set("specLength", spec.length)
-      metadata.set("specId", record.id)
-      logger.info("=== generate-spec task COMPLETED ===", { specId: record.id })
-
-      return { spec, specId: record.id }
-    } catch (err: any) {
-      logger.error("=== generate-spec task FAILED ===", {
-        error: err.message || String(err),
-        stack: err.stack?.slice(0, 500),
+    metadata.set("status", "uploading")
+    const blob = await step("upload", () =>
+      put(`specs/${payload.projectId}/${Date.now()}.md`, spec, {
+        access: "private",
+        contentType: "text/markdown",
+        addRandomSuffix: false,
+        allowOverwrite: true,
       })
-      throw err
-    }
+    )
+
+    const record = await step("save", () =>
+      prisma.projectSpec.create({ data: { projectId: payload.projectId, filePath: blob.url } })
+    )
+
+    metadata.set("status", "complete")
+    metadata.set("specId", record.id)
+    logger.info("generate-spec completed", { projectId: payload.projectId, specId: record.id, specLength: spec.length })
+    return { spec, specId: record.id }
   },
 })
