@@ -295,10 +295,11 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
         canUndo={canUndo}
         canRedo={canRedo}
         showHistory={!readOnly}
+        offsetLeft={insetLeft}
       />
       {!readOnly && <ShapePanel />}
       <PresenceCursors />
-      <CollaboratorAvatars />
+      <CollaboratorAvatars offsetRight={insetRight} />
     </div>
     </CanvasReadOnlyContext.Provider>
   )

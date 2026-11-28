@@ -12,6 +12,8 @@ interface CanvasControlsProps {
   canRedo: boolean
   /** Hide undo/redo (read-only canvas). */
   showHistory?: boolean
+  /** Width of the panel floating over the canvas's left edge, so the controls stay clickable. */
+  offsetLeft?: number
 }
 
 export function CanvasControls({
@@ -23,9 +25,12 @@ export function CanvasControls({
   canUndo,
   canRedo,
   showHistory = true,
+  offsetLeft = 0,
 }: CanvasControlsProps) {
   return (
-    <div className="absolute bottom-4 left-4 z-10 flex items-center gap-0.5 rounded-full border border-border-default bg-bg-surface/95 px-2 py-1.5 shadow-xl backdrop-blur-xl">
+    <div
+      style={{ left: offsetLeft + 16 }}
+      className="absolute bottom-4 z-10 flex transition-[left] duration-200 items-center gap-0.5 rounded-full border border-border-default bg-bg-surface/95 px-2 py-1.5 shadow-xl backdrop-blur-xl">
       <ControlButton onClick={onZoomOut} title="Zoom out">
         <Minus className="h-3.5 w-3.5" />
       </ControlButton>

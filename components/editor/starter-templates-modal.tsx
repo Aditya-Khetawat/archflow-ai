@@ -192,8 +192,9 @@ export function StarterTemplatesModal({
         <DialogHeader className="border-b border-border-default px-10 py-7">
           <DialogTitle className="text-xl">Import Template</DialogTitle>
           <DialogDescription>
-            Choose a starter template to pre-populate your canvas. Any existing nodes will be
-            replaced — use <kbd className="rounded border border-border-default bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-muted">⌘Z</kbd> to undo.
+            Choose a starter template to pre-populate your canvas. It replaces what&apos;s on the canvas now; undo
+            with <kbd className="rounded border border-border-default bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-muted">Ctrl+Z</kbd>{" "}
+            (<kbd className="rounded border border-border-default bg-bg-elevated px-1 py-0.5 font-mono text-[11px] text-text-muted">⌘Z</kbd> on Mac).
           </DialogDescription>
         </DialogHeader>
 
@@ -222,6 +223,7 @@ export function StarterTemplatesModal({
                     variant="outline"
                     className="mt-auto w-full gap-2"
                     onClick={() => handleImport(template)}
+                    aria-label={`Import ${template.name} template`}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Import

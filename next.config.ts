@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  // The dev-only route badge sits on top of the canvas zoom/undo controls (bottom left).
+  devIndicators: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },
