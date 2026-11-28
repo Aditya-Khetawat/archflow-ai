@@ -44,3 +44,19 @@ next-env.d.ts
 
 # Trigger.dev build artifacts
 .trigger/tmp/
+
+# Trigger.dev local dev state
+.trigger/
+
+# Local AI-assistant tooling and working notes (kept on disk, not published)
+/.claude/
+/.agents/
+/.github/copilot-instructions.md
+/.github/skills/
+/.vscode/mcp.json
+/.mcp.json
+/skills-lock.json
+/CLAUDE.md
+/AGENTS.md
+/context/
+/docs/superpowers/

@@ -1,218 +1,105 @@
-<div align="center">
+# ArchFlow AI
 
-# ⚡ ArchFlow AI
+[![CI](https://github.com/Aditya-Khetawat/archflow-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Aditya-Khetawat/archflow-ai/actions/workflows/ci.yml)
 
-**Real-time collaborative AI system design — from plain English to production-ready architecture.**
+**A real-time collaborative canvas for system design, with an AI architect that edits the diagram alongside your team.**
 
-[![Next.js](https://img.shields.io/badge/Next.js_16-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Liveblocks](https://img.shields.io/badge/Liveblocks-FF4154?style=for-the-badge&logo=liveblocks&logoColor=white)](https://liveblocks.io)
-[![Trigger.dev](https://img.shields.io/badge/Trigger.dev-7C3AED?style=for-the-badge&logo=lightning&logoColor=white)](https://trigger.dev)
-[![Gemini](https://img.shields.io/badge/Google_Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev)
-[![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io)
-[![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
+Describe a system in plain English. An AI agent plans the change as structured tool calls, validates it against the current graph, and applies it to a shared canvas that every collaborator sees update live. When the design settles, generate a Markdown technical spec from the canvas and the conversation that produced it.
 
-*Describe a system. Watch it appear on a live collaborative canvas. Generate a full technical spec — instantly.*
+## Features
 
-</div>
+- **Collaborative canvas:** six node shapes, labeled edges, live cursors and presence, multi-user undo/redo (React Flow + Liveblocks).
+- **AI architect:** natural-language edits to the diagram, applied atomically and reversible with *Undo last AI change*. Falls back across Gemini models on rate limits and timeouts.
+- **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
+- **Sharing:** invite collaborators by email; only owners can manage access.
+- **Starter templates:** microservices, event-driven, CI/CD.
 
----
+## Tech stack
 
-## 🚀 What is ArchFlow AI?
+| Layer | Choice |
+|---|---|
+| App | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui |
+| Auth | Clerk |
+| Realtime | Liveblocks (CRDT storage, presence) + React Flow |
+| Background jobs | Trigger.dev v4 |
+| AI | Google Gemini via the Vercel AI SDK (tool calling) |
+| Data | PostgreSQL + Prisma 7, Vercel Blob for spec files |
+| Quality | Vitest, ESLint, GitHub Actions |
 
-ArchFlow AI is a **real-time collaborative system design workspace**. Users describe a system in plain English, an AI agent maps that system onto a shared canvas, collaborators refine the architecture together, and the app generates a comprehensive technical specification from the resulting graph.
+How the pieces fit together, the security model and the main design decisions are in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-> Think Figma meets Miro — but for software architecture, powered by AI.
+## Running locally
 
----
+Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI Studio, a Postgres database and Vercel Blob.
 
-## ✨ Features
+1. Install dependencies (this also generates the Prisma client):
 
-| Feature | Description |
-|:--|:--|
-| 🔐 **Auth & Multi-tenant Projects** | Protected routes and multi-user project access via Clerk. Create, rename, delete, and share projects. |
-| 🖼️ **Real-Time Collaborative Canvas** | Shared workspace powered by React Flow + Liveblocks. Draw nodes/edges, resize, pick from custom shapes (rectangles, circles, pills, diamonds, hexagons, cylinders), and route edges with full colour control. |
-| 👥 **Live Collaborator Presence** | Real-time cursor tracking and avatar stacks showing who is active in the room. |
-| 🤖 **AI Architecture Generation** | Chat with an AI Architect agent (Gemini Flash via Trigger.dev) that automatically adds, modifies, and lays out components on the live canvas. Includes an intelligent model fallback chain for quota resilience. |
-| 📄 **Technical Specification Generator** | Convert visual graphs and project conversations into comprehensive Markdown technical specs. Preview inline with custom rendering or download the `.md` file. |
-| 📐 **Starter Template Library** | Prebuilt canvas designs (Monolith / Microservices, Event-Driven, CI/CD Pipeline) to kickstart any project. |
-| 💾 **Autosave Canvas Sync** | Debounced canvas snapshots are persisted to Vercel Blob and linked via Prisma metadata — your work is never lost. |
+   ```bash
+   npm install
+   ```
 
----
+2. Create `.env.local`:
 
-## 🏗️ Tech Stack
+   ```bash
+   # Clerk
+   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+   CLERK_SECRET_KEY=
+   NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+   NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
 
-> A modern, full-stack TypeScript architecture built for performance and scale.
+   # Postgres
+   DATABASE_URL=
 
-| Layer | Technology | Purpose |
-|:--|:--|:--|
-| 🧩 **Framework** | Next.js 16 + Turbopack | Server & Client components, API routes, page routing |
-| 🎨 **UI** | Tailwind CSS v4 + shadcn/ui | Dark-themed, glassmorphic design system |
-| 🔑 **Auth** | Clerk | Sessions, registration, collaborator metadata |
-| 🗄️ **Database** | Prisma + PostgreSQL | Relational metadata (projects, specs, task runs) |
-| 🔴 **Realtime** | Liveblocks + React Flow | Multiplayer canvas sync — cursors, presence, storage |
-| ⚙️ **Background Tasks** | Trigger.dev v3 | Durable workflow engine for AI generation tasks |
-| 🧠 **AI Engine** | Google Gemini Flash | Structured design generation + Markdown spec authoring |
-| 📦 **Storage** | Vercel Blob | Canvas snapshots and generated `.md` spec files |
+   # Liveblocks
+   NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY=
+   LIVEBLOCKS_SECRET_KEY=
 
-### 🗂️ Storage Model
+   # Trigger.dev (use the Development environment's key locally)
+   TRIGGER_PROJECT_REF=
+   TRIGGER_SECRET_KEY=
 
-ArchFlow AI uses two distinct storage layers:
+   # Gemini (optional: GEMINI_MODELS=model-a,model-b overrides the fallback list)
+   GOOGLE_GENERATIVE_AI_API_KEY=
 
-- **PostgreSQL** — Structured metadata: ownership, collaborator lists, spec registry, task run states.
-- **Vercel Blob** — Large unstructured artifacts: `canvas/{projectId}.json` and `specs/{projectId}/{specId}.md`. Blob URLs are persisted in PostgreSQL records for fast retrieval.
+   # Vercel Blob (spec files)
+   BLOB_READ_WRITE_TOKEN=
+   ```
 
----
+3. Apply the database migrations. The Prisma CLI reads `DATABASE_URL` from the environment or `.env`:
 
-## 🗺️ Architecture Diagram
+   ```bash
+   npx prisma migrate deploy
+   ```
 
-```mermaid
-flowchart TD
-    Browser(["🌐 Browser\n(User / Collaborator)"])
+4. Run the app and the Trigger.dev worker in two terminals:
 
-    subgraph Next["⬛ Next.js 16 App (Vercel)"]
-        direction TB
-        Pages["Pages & Client Components\n(Editor, Canvas, Sidebar)"]
-        API["API Routes\n/api/liveblocks-auth\n/api/ai/design\n/api/projects/..."]
-    end
+   ```bash
+   npm run dev
+   npx trigger.dev@latest dev --env-file .env.local
+   ```
 
-    subgraph Realtime["🔴 Liveblocks"]
-        LBRoom["Room Storage\n(Canvas nodes, edges, chat)"]
-        LBPresence["Presence\n(Cursors, avatars)"]
-    end
+Open http://localhost:3000.
 
-    subgraph Background["⚙️ Trigger.dev Workers"]
-        DesignAgent["design-agent\n(Canvas generation)"]
-        SpecAgent["generate-spec\n(Spec authoring)"]
-    end
+## Scripts
 
-    Gemini(["🧠 Google Gemini Flash\n(AI Engine)"])
+| Command | What it does |
+|---|---|
+| `npm run dev` | Next.js dev server |
+| `npm test` | Vitest suite |
+| `npm run typecheck` | Generates route types, then `tsc --noEmit` |
+| `npm run lint` | ESLint |
+| `npm run build` | Production build |
 
-    subgraph Storage["🗄️ Persistence"]
-        PG[("PostgreSQL\n(Prisma)\nProjects · Specs · Tasks")]
-        Blob["☁️ Vercel Blob\nCanvas JSON · Spec .md files"]
-    end
+CI runs typecheck, lint, tests and a build on every push and pull request.
 
-    Clerk(["🔑 Clerk Auth\nSessions & User Identity"])
-
-    Browser -->|"HTTPS requests"| Next
-    Browser <-->|"WebSocket"| Realtime
-    Next -->|"Auth token"| Clerk
-    Next -->|"Room auth"| LBRoom
-    Next -->|"Trigger task"| Background
-    Next -->|"Read / Write"| PG
-    DesignAgent -->|"generateObject"| Gemini
-    SpecAgent -->|"generateText"| Gemini
-    DesignAgent -->|"Write canvas JSON"| LBRoom
-    DesignAgent -->|"Save snapshot"| Blob
-    SpecAgent -->|"Upload .md"| Blob
-    SpecAgent -->|"Register spec"| PG
-    Blob -->|"URLs stored in"| PG
-```
-
----
-
-
-
-Create a `.env.local` file in the project root and populate the following variables:
-
-```bash
-# App Base URL
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-
-# Clerk Authentication
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="your-clerk-publishable-key"
-CLERK_SECRET_KEY="your-clerk-secret-key"
-NEXT_PUBLIC_CLERK_SIGN_IN_URL="/sign-in"
-NEXT_PUBLIC_CLERK_SIGN_UP_URL="/sign-up"
-
-# Database (PostgreSQL)
-DATABASE_URL="postgresql://user:password@host:port/dbname?sslmode=require"
-
-# Vercel Blob Storage
-BLOB_READ_WRITE_TOKEN="your-vercel-blob-read-write-token"
-
-# Liveblocks Realtime Collaboration
-LIVEBLOCKS_SECRET_KEY="your-liveblocks-secret-key"
-NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY="your-liveblocks-public-key"
-
-# Trigger.dev Background Tasks
-TRIGGER_SECRET_KEY="your-trigger-secret-key"
-TRIGGER_PROJECT_REF="your-trigger-project-ref"
-
-# Google Gemini AI
-GOOGLE_AI_API_KEY="your-google-ai-api-key"
-```
-
----
-
-## 💻 Local Development
-
-### 1️⃣ Install Dependencies
-```bash
-npm install
-```
-
-### 2️⃣ Generate Prisma Client & Apply Migrations
-```bash
-npx prisma db push
-npx prisma generate
-```
-
-### 3️⃣ Start Trigger.dev Local Worker
-Required for AI design agent and spec generation tasks to run locally:
-```bash
-npx trigger.dev@latest dev
-```
-
-### 4️⃣ Start the Next.js Dev Server
-```bash
-npm run dev
-```
-
-Open **[http://localhost:3000](http://localhost:3000)** to view the app.
-
----
-
-## 📁 Project Structure
+## Project structure
 
 ```
-archflow-ai/
-├── app/
-│   ├── api/                     # API Routes — auth, projects, specs, canvas sync
-│   ├── editor/                  # Editor page layouts and workspaces
-│   ├── sign-in/                 # Clerk custom sign-in page
-│   ├── sign-up/                 # Clerk custom sign-up page
-│   ├── layout.tsx               # Root layout & provider configuration
-│   └── page.tsx                 # Entry / redirect logic
-│
-├── components/
-│   ├── editor/                  # Navbar, Sidebar, Canvas, AI Sidebar, Shape panels
-│   └── ui/                      # shadcn/ui foundations (Buttons, Dialogs, Inputs…)
-│
-├── context/
-│   ├── feature-specs/           # Development specs for iterative features
-│   └── *-context.md             # Architecture, code standards, and progress tracking
-│
-├── hooks/                       # Custom React hooks (dialogs, autosave, keybindings)
-├── lib/                         # Singletons — Prisma client, Liveblocks helpers, Gemini
-│
-├── prisma/
-│   └── models/                  # Schema models: Project, TaskRun, ProjectSpec
-│
-├── trigger/                     # Trigger.dev worker tasks (design agent & spec generator)
-├── types/                       # Shared canvas types, schemas, and task definitions
-│
-├── liveblocks.config.ts         # Liveblocks presence, storage, and event type declarations
-├── next.config.ts               # Next.js build configuration
-└── trigger.config.ts            # Trigger.dev build configuration
+app/            Pages and API routes (projects, sharing, specs, AI, Liveblocks auth)
+components/     Editor UI: canvas, AI panel, dialogs; ui/ holds shadcn primitives
+hooks/          Client hooks (autosave, project actions, keyboard shortcuts)
+lib/            Server helpers: access checks, rate limiting, Gemini fallback, canvas snapshots
+trigger/        Trigger.dev tasks: design agent and spec generator
+prisma/         Schema and migrations
+types/          Shared canvas types
 ```
-
----
-
-<div align="center">
-
-Built with ❤️ using Next.js, Liveblocks, Trigger.dev, and Google Gemini.
-
-</div>
