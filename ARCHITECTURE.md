@@ -33,6 +33,7 @@ Every route resolves the caller with Clerk, then checks project access in Postgr
 - **AI routes** (`/api/ai/design`, `/api/ai/spec`) verify access to the room, validate input with zod, and reserve a rate-limit slot before starting a task.
 - **Rate limiting** (`lib/rate-limit.ts`): 15 AI runs per user per 10 minutes. A transaction takes a per-user Postgres advisory lock, counts recent `TaskRun` rows and inserts a pending row, so parallel requests can't all slip through. The route confirms the row with the real run ID, or releases it if the task fails to start.
 - **Spec input is built server-side** from room storage, capped in size, never taken from the client.
+- **Public demo:** the project named by `DEMO_PROJECT_ID` is the one exception. Anyone who isn't a member gets a read-only token for that room alone, and `/demo` renders the canvas with every editing path disabled. Without the env var, every room is private.
 - **IDs are generated server-side.** Deleting a project also deletes its room, blobs and run records.
 
 ## The AI design agent

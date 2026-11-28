@@ -4,6 +4,10 @@
 
 **A real-time collaborative canvas for system design, with an AI architect that edits the diagram alongside your team.**
 
+**[Open the live demo](https://archflow-ai-three.vercel.app/demo)**: a real shared canvas, read-only, no account needed.
+
+![The public demo: a URL shortener architecture on the ArchFlow canvas](docs/images/demo-canvas.png)
+
 Describe a system in plain English. An AI agent plans the change as structured tool calls, validates it against the current graph, and applies it to a shared canvas that every collaborator sees update live. When the design settles, generate a Markdown technical spec from the canvas and the conversation that produced it.
 
 ## Features
@@ -63,6 +67,9 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
 
    # Vercel Blob (spec files)
    BLOB_READ_WRITE_TOKEN=
+
+   # Optional: public read-only demo at /demo (see below)
+   DEMO_PROJECT_ID=
    ```
 
 3. Apply the database migrations. The Prisma CLI reads `DATABASE_URL` from the environment or `.env`:
@@ -79,6 +86,16 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
    ```
 
 Open http://localhost:3000.
+
+### Public demo
+
+`/demo` shows one project read-only to anyone, signed in or not. Create it with the seed script, passing the Clerk user ID that should own it, then set `DEMO_PROJECT_ID` to the ID it prints:
+
+```bash
+npx tsx --env-file=.env.local scripts/seed-demo.ts <owner-clerk-user-id>
+```
+
+The owner keeps full edit access through the normal editor.
 
 ## Scripts
 
@@ -98,7 +115,8 @@ CI runs typecheck, lint, tests and a build on every push and pull request.
 app/            Pages and API routes (projects, sharing, specs, AI, Liveblocks auth)
 components/     Editor UI: canvas, AI panel, dialogs; ui/ holds shadcn primitives
 hooks/          Client hooks (autosave, project actions, keyboard shortcuts)
-lib/            Server helpers: access checks, rate limiting, Gemini fallback, canvas snapshots
+lib/            Server helpers: access checks, rate limiting, Gemini fallback, canvas snapshots, demo config
+scripts/        One-off scripts (demo seeding)
 trigger/        Trigger.dev tasks: design agent and spec generator
 prisma/         Schema and migrations
 types/          Shared canvas types
