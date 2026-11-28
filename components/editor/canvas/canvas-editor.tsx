@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef } from "react"
-import { useMyPresence } from "@liveblocks/react"
+import { useMyPresence, useRoom } from "@liveblocks/react"
 import {
   ReactFlow,
   Background,
@@ -64,6 +64,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
 
   const reactFlow = useReactFlow()
+  const room = useRoom()
   const { screenToFlowPosition, zoomIn, zoomOut, fitView } = reactFlow
   const wrapperRef = useRef<HTMLDivElement>(null)
 
@@ -79,17 +80,13 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
 
   useEffect(() => {
     if (!pendingTemplate) return
-    const currentNodes = nodesRef.current
-    const currentEdges = edgesRef.current
-
-    onNodesChange([
-      ...currentNodes.map((nd) => ({ type: "remove" as const, id: nd.id })),
-      ...pendingTemplate.nodes.map((nd) => ({ type: "add" as const, item: nd })),
-    ])
-    onEdgesChange([
-      ...currentEdges.map((ed) => ({ type: "remove" as const, id: ed.id })),
-      ...pendingTemplate.edges.map((ed) => ({ type: "add" as const, item: ed })),
-    ])
+    // @liveblocks/react-flow ignores "remove" changes in onNodesChange/onEdgesChange;
+    // deletions must go through onDelete. Batched so one undo reverts the whole import.
+    room.batch(() => {
+      onDelete({ nodes: nodesRef.current, edges: edgesRef.current })
+      onNodesChange(pendingTemplate.nodes.map((nd) => ({ type: "add" as const, item: nd })))
+      onEdgesChange(pendingTemplate.edges.map((ed) => ({ type: "add" as const, item: ed })))
+    })
 
     onTemplateImported?.()
     setTimeout(() => fitView({ duration: 300 }), 120)
