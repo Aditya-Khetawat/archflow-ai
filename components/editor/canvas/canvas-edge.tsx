@@ -6,6 +6,7 @@ import type { EdgeProps } from "@xyflow/react"
 import { useMutation } from "@liveblocks/react"
 import { LiveObject } from "@liveblocks/client"
 import type { CanvasEdge } from "@/types/canvas"
+import { useCanvasReadOnly } from "@/components/editor/canvas/read-only-context"
 
 type LiveEdgeData = LiveObject<{
   data: LiveObject<{ label?: string }>
@@ -50,13 +51,15 @@ export function CanvasEdgeComponent({
   const isActive = selected || isHovered || isEditing
   const stroke = isActive ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)"
 
+  const readOnly = useCanvasReadOnly()
   const startEditing = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation()
+      if (readOnly) return
       setDraftLabel(label)
       setIsEditing(true)
     },
-    [label]
+    [label, readOnly]
   )
 
   const commitEdit = useCallback(() => {

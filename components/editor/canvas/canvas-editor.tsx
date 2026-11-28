@@ -28,6 +28,7 @@ import { CollaboratorAvatars } from "@/components/editor/canvas/collaborator-ava
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
+import { CanvasReadOnlyContext } from "@/components/editor/canvas/read-only-context"
 
 const nodeTypes = { canvasNode: CanvasNodeComponent }
 const edgeTypes = { canvasEdge: CanvasEdgeComponent }
@@ -55,9 +56,13 @@ interface CanvasEditorProps {
   onTemplateImported?: () => void
   onSaveStatusChange?: (status: SaveStatus) => void
   onSaveReady?: (saveFn: () => void) => void
+  /** View-only canvas (public demo): no editing, saving or history. */
+  readOnly?: boolean
 }
 
-export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, onSaveStatusChange, onSaveReady }: CanvasEditorProps) {
+const noop = () => {}
+
+export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, onSaveStatusChange, onSaveReady, readOnly = false }: CanvasEditorProps) {
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
 
@@ -97,7 +102,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
   // Load saved canvas from Vercel Blob when room is empty on first mount.
   const didLoadRef = useRef(false)
   useEffect(() => {
-    if (didLoadRef.current) return
+    if (didLoadRef.current || readOnly) return
     didLoadRef.current = true
 
     if (nodesRef.current.length > 0 || edgesRef.current.length > 0) return
@@ -118,7 +123,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const { status: saveStatus, save } = useCanvasAutosave(projectId, nodes, edges)
+  const { status: saveStatus, save } = useCanvasAutosave(projectId, nodes, edges, !readOnly)
 
   useEffect(() => { onSaveStatusChange?.(saveStatus) }, [saveStatus, onSaveStatusChange])
   useEffect(() => { onSaveReady?.(save) }, [save, onSaveReady])
@@ -134,7 +139,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
   })
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Delete" && e.key !== "Backspace") return
+      if (readOnly || (e.key !== "Delete" && e.key !== "Backspace")) return
       const target = e.target as HTMLElement
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return
       const selNodes = rfNodesRef.current.filter((n) => n.selected)
@@ -143,7 +148,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onDelete])
+  }, [onDelete, readOnly])
 
   const [, updateMyPresence] = useMyPresence()
 
@@ -163,7 +168,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
 
-  useKeyboardShortcuts({ reactFlow, undo, redo })
+  useKeyboardShortcuts({ reactFlow, undo: readOnly ? noop : undo, redo: readOnly ? noop : redo })
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -200,6 +205,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
   const onDrop = useCallback(
     (event: React.DragEvent) => {
       event.preventDefault()
+      if (readOnly) return
 
       const raw = event.dataTransfer.getData("application/ghost-shape")
       if (!raw) return
@@ -229,10 +235,11 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
 
       onNodesChange([{ type: "add", item: newNode }])
     },
-    [screenToFlowPosition, onNodesChange]
+    [screenToFlowPosition, onNodesChange, readOnly]
   )
 
   return (
+    <CanvasReadOnlyContext.Provider value={readOnly}>
     <div
       ref={wrapperRef}
       className="relative h-full w-full"
@@ -244,14 +251,23 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
+        // Read-only tokens can't write storage, and React Flow emits changes even when it
+        // only measures nodes, so nothing is forwarded in read-only mode.
+        onNodesChange={readOnly ? undefined : onNodesChange}
+        onEdgesChange={readOnly ? undefined : onEdgesChange}
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         connectionMode={ConnectionMode.Loose}
         connectionLineStyle={CONNECTION_LINE_STYLE}
         connectionLineType={ConnectionLineType.SmoothStep}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        elementsSelectable={!readOnly}
+        deleteKeyCode={readOnly ? null : undefined}
+        fitView={readOnly}
+        fitViewOptions={{ padding: 0.15 }}
+        minZoom={0.2}
         className="bg-bg-base"
       >
         <Background
@@ -269,12 +285,14 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, o
         onRedo={redo}
         canUndo={canUndo}
         canRedo={canRedo}
+        showHistory={!readOnly}
       />
-      <ShapePanel />
+      {!readOnly && <ShapePanel />}
       <PresenceCursors />
       <CollaboratorAvatars />
-      <SaveStatusIndicator status={saveStatus} />
+      {!readOnly && <SaveStatusIndicator status={saveStatus} />}
     </div>
+    </CanvasReadOnlyContext.Provider>
   )
 }
 

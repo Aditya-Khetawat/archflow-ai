@@ -7,6 +7,7 @@ import { useMutation } from "@liveblocks/react"
 import { LiveObject } from "@liveblocks/client"
 import type { CanvasNode, NodeShape } from "@/types/canvas"
 import { NODE_COLORS } from "@/types/canvas"
+import { useCanvasReadOnly } from "@/components/editor/canvas/read-only-context"
 
 const DEFAULT_FILL = NODE_COLORS[0].fill
 const DEFAULT_TEXT = NODE_COLORS[0].text
@@ -132,10 +133,12 @@ export function CanvasNodeComponent({ id, data, selected }: NodeProps<CanvasNode
     liveData.set("textColor", colorText)
   }, [id])
 
+  const readOnly = useCanvasReadOnly()
   const startEditing = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
+    if (readOnly) return
     setIsEditing(true)
-  }, [])
+  }, [readOnly])
 
   const commitEdit = useCallback(() => {
     const value = editRef.current?.textContent ?? ""

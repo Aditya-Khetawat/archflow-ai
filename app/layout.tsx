@@ -14,9 +14,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 })
 
+const description =
+  "Design system architecture by describing it. An AI architect lays out your system on a canvas your team edits together in real time."
+
 export const metadata: Metadata = {
   title: "ArchFlow AI",
-  description: "AI-powered design collaboration",
+  description,
+  openGraph: { title: "ArchFlow AI", description, type: "website" },
+  twitter: { card: "summary", title: "ArchFlow AI", description },
 }
 
 export default function RootLayout({

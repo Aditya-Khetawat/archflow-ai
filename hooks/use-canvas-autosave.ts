@@ -8,7 +8,8 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error"
 export function useCanvasAutosave(
   projectId: string,
   nodes: CanvasNode[],
-  edges: CanvasEdge[]
+  edges: CanvasEdge[],
+  enabled = true
 ): { status: SaveStatus; save: () => void } {
   const [status, setStatus] = useState<SaveStatus>("idle")
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -50,6 +51,7 @@ export function useCanvasAutosave(
 
   useEffect(() => {
     // Skip saving on the initial render before any user/collaboration changes.
+    if (!enabled) return
     if (!hasMountedRef.current) {
       hasMountedRef.current = true
       return

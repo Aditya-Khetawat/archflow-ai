@@ -6,6 +6,10 @@ const signUpUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL ?? "/sign-up"
 const isPublicRoute = createRouteMatcher([
   `${signInUrl}(.*)`,
   `${signUpUrl}(.*)`,
+  "/", // landing page
+  "/demo", // read-only public demo
+  // Checks project access itself and serves read-only demo tokens to signed-out visitors.
+  "/api/liveblocks-auth",
 ])
 
 export const proxy = clerkMiddleware(async (auth, request) => {
