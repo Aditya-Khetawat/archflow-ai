@@ -1,12 +1,12 @@
 import { task } from "@trigger.dev/sdk/v3";
 import { generateText, hasToolCall, stepCountIs, tool } from "ai";
 import { z } from "zod";
-import { LiveObject } from "@liveblocks/client";
 import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
 import { getLiveblocks } from "@/lib/liveblocks";
-import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
+import { saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
 import { logger } from "@/lib/logger";
+import { applyPlan, validatePlan, type LiveMapLike } from "@/lib/ai-plan";
 // Type-only: the agent core stays free of Prisma so it can run outside Trigger (tests, E2E).
 import type { Flow } from "@/lib/canvas-versions";
 import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
@@ -75,10 +75,6 @@ INSTRUCTIONS:
 - Call addEdge for each connection between nodes
 - Call finalizeDesign last with a 1-2 sentence summary of what was designed
 - You can make many tool calls at once. Keep going until every component and connection the user asked for is placed; only then call finalizeDesign`;
-}
-
-function clampColor(idx: number): number {
-  return Math.min(Math.max(Math.round(idx ?? 0), 0), NODE_COLORS.length - 1);
 }
 
 const canvasTools = {
@@ -294,40 +290,6 @@ function arrangePlan(actions: ToolCall[], existing: Map<string, Box>, fresh: boo
   });
 }
 
-/** Keeps only tool calls that reference nodes which will exist when they run. */
-function validatePlan(calls: ToolCall[], existingNodeIds: Set<string>): ToolCall[] {
-  const nodeIds = new Set(existingNodeIds);
-  const valid: ToolCall[] = [];
-  for (const call of calls) {
-    const input = call.input ?? {};
-    switch (call.toolName) {
-      case "finalizeDesign":
-        break;
-      case "addNode":
-        if (input.id && input.label) {
-          nodeIds.add(String(input.id));
-          valid.push(call);
-        }
-        break;
-      case "deleteNode":
-        nodeIds.delete(String(input.id));
-        valid.push(call);
-        break;
-      case "addEdge":
-        if (input.id && nodeIds.has(String(input.source)) && nodeIds.has(String(input.target))) {
-          valid.push(call);
-        }
-        break;
-      case "deleteEdge":
-        valid.push(call);
-        break;
-      default:
-        if (nodeIds.has(String(input.id))) valid.push(call);
-    }
-  }
-  return valid;
-}
-
 /**
  * Plans a change with the model, then applies it to the room in one storage write.
  * On any failure the canvas is left exactly as it was and the error is rethrown.
@@ -383,7 +345,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       if (actions.length > 0) {
         before = flow.toJSON() as Flow;
         saveSnapshot(root, flow);
-        for (const call of actions) applyToolCall(call, nodes, edges);
+        applyPlan(actions, nodes, edges);
       }
       appendMessageToRoot(root, "architect", assistantMessage(summary));
     });
@@ -467,135 +429,3 @@ export const designAgent = task({
 });
 
 
-type LiveNodeLike = { get(k: string): unknown; set(k: string, v: unknown): void };
-type LiveMapLike<T> = {
-  get(id: string): T | undefined;
-  set(id: string, value: T): void;
-  delete(id: string): boolean;
-};
-
-function applyToolCall(
-  call: ToolCall,
-  nodes: LiveMapLike<LiveblocksNode<CanvasNode>>,
-  edges: LiveMapLike<LiveblocksEdge<CanvasEdge>>
-) {
-  const input = call.input;
-
-  switch (call.toolName) {
-    case "addNode": {
-      const { id, label, shape, colorIndex, x, y, width, height } = input as {
-        id: string;
-        label: string;
-        shape: NodeShape;
-        colorIndex: number;
-        x: number;
-        y: number;
-        width?: number;
-        height?: number;
-      };
-      const ci = clampColor(colorIndex);
-      const color = NODE_COLORS[ci];
-      const fallback = SHAPE_DEFAULTS[shape] ?? SHAPE_DEFAULTS.rectangle;
-      const size = { width: width ?? fallback.width, height: height ?? fallback.height };
-      nodes.set(
-        id,
-        LiveObject.from(
-          {
-            id,
-            type: "canvasNode",
-            position: { x, y },
-            data: { label, color: color.fill, textColor: color.text, shape },
-            width: size.width,
-            height: size.height,
-          },
-          NODE_SYNC_CONFIG
-        ) as unknown as LiveblocksNode<CanvasNode>
-      );
-      break;
-    }
-
-    case "moveNode": {
-      const { id, x, y } = input as { id: string; x: number; y: number };
-      const n = nodes.get(id) as LiveNodeLike | undefined;
-      if (n) n.set("position", { x, y });
-      break;
-    }
-
-    case "resizeNode": {
-      const { id, width, height } = input as { id: string; width: number; height: number };
-      const n = nodes.get(id) as LiveNodeLike | undefined;
-      if (n) {
-        n.set("width", width);
-        n.set("height", height);
-      }
-      break;
-    }
-
-    case "updateNodeData": {
-      const { id, label, shape, colorIndex } = input as {
-        id: string;
-        label?: string;
-        shape?: NodeShape;
-        colorIndex?: number;
-      };
-      const n = nodes.get(id) as LiveNodeLike | undefined;
-      if (n) {
-        const data = n.get("data") as LiveNodeLike | undefined;
-        if (!data) break;
-        if (label !== undefined) data.set("label", label);
-        if (shape !== undefined) data.set("shape", shape);
-        if (colorIndex !== undefined) {
-          const ci = clampColor(colorIndex);
-          data.set("color", NODE_COLORS[ci].fill);
-          data.set("textColor", NODE_COLORS[ci].text);
-        }
-      }
-      break;
-    }
-
-    case "deleteNode": {
-      const { id } = input as { id: string };
-      nodes.delete(id);
-      break;
-    }
-
-    case "addEdge": {
-      const { id, source, target, label, sourceHandle, targetHandle } = input as {
-        id: string;
-        source: string;
-        target: string;
-        label?: string;
-        sourceHandle?: string;
-        targetHandle?: string;
-      };
-      edges.set(
-        id,
-        LiveObject.from(
-          {
-            id,
-            type: "canvasEdge",
-            source,
-            target,
-            sourceHandle: sourceHandle ?? null,
-            targetHandle: targetHandle ?? null,
-            data: { label: label ?? "" },
-            markerEnd: {
-              type: "arrowclosed",
-              color: "rgba(255,255,255,0.4)",
-              width: 16,
-              height: 16,
-            },
-          },
-          EDGE_SYNC_CONFIG
-        ) as unknown as LiveblocksEdge<CanvasEdge>
-      );
-      break;
-    }
-
-    case "deleteEdge": {
-      const { id } = input as { id: string };
-      edges.delete(id);
-      break;
-    }
-  }
-}
