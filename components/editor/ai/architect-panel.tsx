@@ -1,5 +1,6 @@
 "use client"
 
+import { useViewOnly, ViewOnlyNote } from "@/components/editor/view-only"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useEventListener, useMutation, useStorage, useUpdateMyPresence } from "@liveblocks/react"
 import { Bot, Loader2, Undo2 } from "lucide-react"
@@ -12,6 +13,7 @@ const STARTER_PROMPTS = ["Design an e-commerce backend", "Create a chat app arch
 const RUN_TIMEOUT_MS = 120_000
 
 export function ArchitectPanel({ roomId }: { roomId: string }) {
+  const viewOnly = useViewOnly()
   const [input, setInput] = useState("")
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
   const [starting, setStarting] = useState(false)
@@ -149,7 +151,9 @@ export function ArchitectPanel({ roomId }: { roomId: string }) {
         </p>
       )}
 
-      {canUndo && !busy && (
+      {viewOnly ? <ViewOnlyNote /> : null}
+
+      {canUndo && !busy && !viewOnly && (
         <div className="mx-3 mb-2 flex justify-end">
           <button
             type="button"
@@ -162,7 +166,7 @@ export function ArchitectPanel({ roomId }: { roomId: string }) {
         </div>
       )}
 
-      <MessageInput
+      {viewOnly ? null : <MessageInput
         value={input}
         onChange={setInput}
         onSubmit={() => send(input)}
@@ -170,7 +174,7 @@ export function ArchitectPanel({ roomId }: { roomId: string }) {
         busy={busy}
         busyLabel="Thinking…"
         accent="ai"
-      />
+      />}
     </div>
   )
 }

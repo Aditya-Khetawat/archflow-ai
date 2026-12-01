@@ -2,11 +2,15 @@
 
 import { useEffect, useState } from "react"
 
+/** Roles the owner can give a collaborator. */
+export type CollaboratorAccess = "editor" | "viewer"
+
 export interface ProjectSharePerson {
   email: string | null
   displayName: string
   avatarUrl: string | null
   role: "owner" | "collaborator"
+  access: "owner" | CollaboratorAccess
 }
 
 export interface ProjectShareData {
@@ -46,6 +50,8 @@ async function requestProjectShare(projectId: string) {
 export function useProjectShare(projectId: string, open: boolean) {
   const [data, setData] = useState<ProjectShareData | null>(null)
   const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteRole, setInviteRole] = useState<CollaboratorAccess>("editor")
+  const [changingEmail, setChangingEmail] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [removingEmail, setRemovingEmail] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -95,7 +101,7 @@ export function useProjectShare(projectId: string, open: boolean) {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ email: inviteEmail }),
+        body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
       })
 
       if (!response.ok) {
@@ -136,6 +142,31 @@ export function useProjectShare(projectId: string, open: boolean) {
     }
   }
 
+  const changeRole = async (email: string, role: CollaboratorAccess) => {
+    setChangingEmail(email)
+    setError(null)
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/collaborators`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, role }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await parseResponseError(response, "Unable to change role"))
+      }
+
+      await reload()
+    } catch (changeError) {
+      setError(getErrorMessage(changeError, "Unable to change role"))
+    } finally {
+      setChangingEmail(null)
+    }
+  }
+
   const copyLink = async () => {
     const projectUrl = `${window.location.origin}/editor/${projectId}`
 
@@ -159,6 +190,10 @@ export function useProjectShare(projectId: string, open: boolean) {
     error,
     copied,
     setInviteEmail,
+    inviteRole,
+    setInviteRole,
+    changingEmail,
+    changeRole,
     invite,
     remove,
     copyLink,

@@ -1,5 +1,6 @@
 "use client"
 
+import { useViewOnly, ViewOnlyNote } from "@/components/editor/view-only"
 import { useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { Download, FileText, Loader2 } from "lucide-react"
@@ -32,6 +33,7 @@ function Spinner() {
 }
 
 export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string; roomId: string; isVisible: boolean }) {
+  const viewOnly = useViewOnly()
   const [specs, setSpecs] = useState<SpecItem[] | null>(null) // null = not loaded yet
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
   const [starting, setStarting] = useState(false)
@@ -99,7 +101,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
     <div className="flex h-full flex-col gap-3 p-4">
       {activeRun && <RunTracker run={activeRun} onFinished={onFinished} />}
 
-      <Button onClick={generate} disabled={generating} className="w-full rounded-xl bg-accent-ai text-white hover:bg-accent-ai/80 disabled:opacity-60">
+      {viewOnly ? <ViewOnlyNote className="" /> : <Button onClick={generate} disabled={generating} className="w-full rounded-xl bg-accent-ai text-white hover:bg-accent-ai/80 disabled:opacity-60">
         {generating ? (
           <>
             <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
@@ -108,7 +110,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
         ) : (
           "Generate spec"
         )}
-      </Button>
+      </Button>}
 
       {error && (
         <p role="alert" className="rounded-lg border border-state-error/30 bg-state-error/10 px-3 py-2 text-xs text-state-error">

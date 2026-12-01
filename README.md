@@ -16,7 +16,7 @@ Describe a system in plain English. An AI agent plans the change as structured t
 - **AI architect:** natural-language edits to the diagram, applied atomically and reversible with *Undo last AI change*. Fresh designs are auto-laid out, with edges routed between facing sides. Falls back across Gemini models when one is rate-limited, overloaded or slow.
 - **Version history:** autosaves every 10 minutes while people edit, named versions, and a version before every AI change. Preview any version and restore it for everyone; a restore is one undo step and saves the current canvas first.
 - **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
-- **Team chat and sharing:** a shared chat per project; invite collaborators by email, and only owners can manage access.
+- **Team chat and sharing:** a shared chat per project; invite collaborators by email as editors or viewers. Viewers get a read-only canvas (enforced by Liveblocks, not just the UI) and can export but not edit, chat, run the AI or restore versions. Only owners manage access.
 - **Starter templates:** microservices, event-driven, CI/CD.
 - **Export and import:** download a diagram as PNG, editable vector SVG or Mermaid (or copy the Mermaid), and paste a Mermaid flowchart to rebuild it on the canvas with automatic layout.
 

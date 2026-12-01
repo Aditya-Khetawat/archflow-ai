@@ -15,12 +15,15 @@ import { CanvasRoom } from "@/components/editor/canvas/canvas-room"
 import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
+import { ViewOnlyContext } from "@/components/editor/view-only"
+import type { ProjectRole } from "@/lib/project-access"
 
 interface EditorWorkspaceClientProps {
   currentProject: ProjectRow
   ownedProjects: ProjectRow[]
   sharedProjects: ProjectRow[]
   roomId: string
+  role: ProjectRole
 }
 
 export function EditorWorkspaceClient({
@@ -28,7 +31,9 @@ export function EditorWorkspaceClient({
   ownedProjects,
   sharedProjects,
   roomId,
+  role,
 }: EditorWorkspaceClientProps) {
+  const viewOnly = role === "viewer"
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [aiSidebarOpen, setAiSidebarOpen] = useState(true)
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
@@ -59,6 +64,7 @@ export function EditorWorkspaceClient({
           snapshots: new LiveMap(),
         })}
       >
+        <ViewOnlyContext.Provider value={viewOnly}>
         <div className="flex h-screen flex-col bg-bg-base">
           <EditorNavbar
             isOpen={sidebarOpen}
@@ -75,8 +81,15 @@ export function EditorWorkspaceClient({
               setAiSidebarOpen(false)
             }}
             onOpenShareDialog={() => setShareDialogOpen(true)}
-            onOpenTemplates={() => setTemplatesOpen(true)}
-            status={<SyncStatus />}
+            onOpenTemplates={viewOnly ? undefined : () => setTemplatesOpen(true)}
+            status={
+              <>
+                {viewOnly ? (
+                  <span className="rounded-full border border-border-default px-2.5 py-1 text-xs text-text-muted">View only</span>
+                ) : null}
+                <SyncStatus />
+              </>
+            }
             exportMenu={<ExportMenu projectName={currentProject.name} />}
           />
 
@@ -87,6 +100,7 @@ export function EditorWorkspaceClient({
               onTemplateImported={() => setPendingTemplate(null)}
               insets={{ left: sidebarOpen ? 300 : 0, right: aiSidebarOpen || historyOpen ? 348 : 0 }}
               fitRequest={fitRequest}
+              readOnly={viewOnly}
             />
           </main>
 
@@ -127,6 +141,7 @@ export function EditorWorkspaceClient({
             onImport={(template) => setPendingTemplate(template)}
           />
         </div>
+        </ViewOnlyContext.Provider>
       </RoomProvider>
     </LiveblocksProvider>
   )

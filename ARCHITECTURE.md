@@ -28,6 +28,8 @@ A project's ID is also its Liveblocks room ID.
 
 ## Security model
 
+- **Roles** (`lib/project-access.ts`): the owner, editors and viewers. `getAccessibleProject` returns the caller's role; viewers get a Liveblocks `READ_ACCESS` token, so their storage writes are rejected by Liveblocks itself, and every route that changes something (AI runs, specs, saving and restoring versions, autosave) refuses them with 403. The UI hides those controls, but nothing relies on that.
+
 Every route resolves the caller with Clerk, then checks project access in Postgres (`lib/project-access.ts`) before touching anything else.
 
 - **Realtime access:** `/api/liveblocks-auth` checks access, then issues an access token scoped to that one room (`prepareSession` + `allow(room, FULL_ACCESS)`). Nothing is stored on the Liveblocks side, so removing a collaborator takes effect when their token expires.

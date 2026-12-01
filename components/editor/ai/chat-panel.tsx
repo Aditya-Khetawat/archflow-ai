@@ -1,5 +1,6 @@
 "use client"
 
+import { useViewOnly, ViewOnlyNote } from "@/components/editor/view-only"
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useRoom, useSelf, useStorage } from "@liveblocks/react"
 import { MessageSquare } from "lucide-react"
@@ -15,6 +16,7 @@ function formatTime(createdAt: number) {
 }
 
 export function ChatPanel() {
+  const viewOnly = useViewOnly()
   const [input, setInput] = useState("")
   const [error, setError] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -102,7 +104,11 @@ export function ChatPanel() {
         </p>
       )}
 
-      <MessageInput value={input} onChange={setInput} onSubmit={send} placeholder="Message your team…" />
+      {viewOnly ? (
+        <ViewOnlyNote />
+      ) : (
+        <MessageInput value={input} onChange={setInput} onSubmit={send} placeholder="Message your team…" />
+      )}
     </div>
   )
 }

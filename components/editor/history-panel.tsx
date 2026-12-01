@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { FlowPreview, type PreviewEdge, type PreviewNode } from "@/components/editor/flow-preview"
 import { replaceFlow, type SavedFlow } from "@/lib/canvas-snapshots"
 import { cn } from "@/lib/utils"
+import { useViewOnly } from "@/components/editor/view-only"
 
 type VersionKind = "MANUAL" | "AUTO" | "AI" | "RESTORE"
 interface VersionItem {
@@ -62,6 +63,7 @@ async function errorMessage(res: Response, fallback: string) {
 }
 
 export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: HistoryPanelProps) {
+  const viewOnly = useViewOnly()
   const [versions, setVersions] = useState<VersionItem[] | null>(null)
   const [name, setName] = useState("")
   const [saving, setSaving] = useState(false)
@@ -181,7 +183,7 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
         </button>
       </div>
 
-      <form
+      {viewOnly ? null : <form
         className="flex shrink-0 gap-2 px-4 pt-4"
         onSubmit={(e) => {
           e.preventDefault()
@@ -200,7 +202,7 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
           Save version
         </Button>
-      </form>
+      </form>}
 
       {notice ? (
         <p
@@ -229,7 +231,9 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
             </div>
           ) : versions.length === 0 ? (
             <p className="py-8 text-center text-xs leading-relaxed text-text-muted">
-              No versions yet. ArchFlow saves one automatically every 10 minutes while you edit, or save one now.
+              {viewOnly
+                ? "No versions yet."
+                : "No versions yet. ArchFlow saves one automatically every 10 minutes while you edit, or save one now."}
             </p>
           ) : (
             groupByDay(versions).map((group) => (
@@ -279,7 +283,7 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
                                 </div>
                               )}
                             </div>
-                            {preview?.id === v.id && preview.failed ? null : confirming ? (
+                            {viewOnly || (preview?.id === v.id && preview.failed) ? null : confirming ? (
                               <div className="mt-2 flex items-center gap-2">
                                 <p className="flex-1 text-xs text-text-secondary">Replace the canvas?</p>
                                 <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={restoring}>

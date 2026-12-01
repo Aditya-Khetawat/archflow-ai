@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
+  type CollaboratorAccess,
   useProjectShare,
   type ProjectSharePerson,
 } from "@/hooks/use-project-share"
@@ -52,17 +53,24 @@ function CollaboratorAvatar({ person }: { person: ProjectSharePerson }) {
   )
 }
 
+const ACCESS_LABEL = { owner: "Owner", editor: "Editor", viewer: "Viewer" } as const
+
 function CollaboratorRow({
   person,
   canManage,
   removing,
+  changing,
   onRemove,
+  onChangeRole,
 }: {
   person: ProjectSharePerson
   canManage: boolean
   removing: boolean
+  changing: boolean
   onRemove?: (email: string) => void
+  onChangeRole?: (email: string, role: CollaboratorAccess) => void
 }) {
+  const editableRole = canManage && person.role === "collaborator" && person.email && onChangeRole
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-bg-elevated/70 px-3 py-3">
       <CollaboratorAvatar person={person} />
@@ -72,21 +80,36 @@ function CollaboratorRow({
           <p className="truncate text-sm font-medium text-text-primary">
             {person.displayName}
           </p>
-          <span
-            className={cn(
-              "rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.16em]",
-              person.role === "owner"
-                ? "border-accent-primary/30 bg-accent-primary-dim text-accent-primary"
-                : "border-border-subtle bg-bg-subtle text-text-faint"
-            )}
-          >
-            {person.role}
-          </span>
+          {editableRole ? null : (
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                person.access === "owner"
+                  ? "border-accent-primary/30 bg-accent-primary-dim text-accent-primary"
+                  : "border-border-subtle bg-bg-subtle text-text-faint"
+              )}
+            >
+              {ACCESS_LABEL[person.access]}
+            </span>
+          )}
         </div>
         {person.email ? (
           <p className="truncate text-xs text-text-muted">{person.email}</p>
         ) : null}
       </div>
+
+      {editableRole ? (
+        <select
+          aria-label={`Role for ${person.email}`}
+          value={person.access}
+          disabled={changing}
+          onChange={(e) => onChangeRole!(person.email!, e.target.value as CollaboratorAccess)}
+          className="h-8 rounded-lg border border-border-subtle bg-bg-surface px-2 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+        >
+          <option value="editor">Editor</option>
+          <option value="viewer">Viewer</option>
+        </select>
+      ) : null}
 
       {canManage && person.role === "collaborator" && person.email && onRemove ? (
         <Button
@@ -118,6 +141,10 @@ export function ProjectShareDialog({
     error,
     copied,
     setInviteEmail,
+    inviteRole,
+    setInviteRole,
+    changingEmail,
+    changeRole,
     invite,
     remove,
     copyLink,
@@ -181,6 +208,15 @@ export function ProjectShareDialog({
                     className="border-0 bg-transparent px-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
                   />
                 </div>
+                <select
+                  aria-label="Invite as"
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as CollaboratorAccess)}
+                  className="h-8 rounded-lg border border-border-subtle bg-bg-surface px-2 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+                >
+                  <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
+                </select>
                 <Button type="submit" size="sm" disabled={!inviteEmail.trim() || submitting}>
                   {submitting ? "Inviting…" : "Invite"}
                 </Button>
@@ -195,7 +231,7 @@ export function ProjectShareDialog({
                 <div>
                   <p className="text-sm font-medium text-text-primary">Read-only access</p>
                   <p className="mt-1 text-xs leading-5 text-text-muted">
-                    The project owner controls invitations and removals for this workspace.
+                    The project owner controls who has access and whether they can edit or only view.
                   </p>
                 </div>
               </div>
@@ -222,7 +258,9 @@ export function ProjectShareDialog({
                     person={person}
                     canManage={canManage}
                     removing={removingEmail === person.email}
+                    changing={changingEmail === person.email}
                     onRemove={remove}
+                    onChangeRole={changeRole}
                   />
                 ))}
               </div>
