@@ -9,6 +9,7 @@ import { ProjectShareDialog } from "@/components/editor/project-share-dialog"
 import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { AiSidebar } from "@/components/editor/ai-sidebar"
+import { HistoryPanel } from "@/components/editor/history-panel"
 import { CanvasRoom } from "@/components/editor/canvas/canvas-room"
 import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
@@ -31,6 +32,8 @@ export function EditorWorkspaceClient({
   const [aiSidebarOpen, setAiSidebarOpen] = useState(true)
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [fitRequest, setFitRequest] = useState(0)
   const [pendingTemplate, setPendingTemplate] = useState<CanvasTemplate | null>(null)
   const actions = useProjectActions()
 
@@ -61,7 +64,15 @@ export function EditorWorkspaceClient({
             onToggle={() => setSidebarOpen((prev) => !prev)}
             projectName={currentProject.name}
             isAiSidebarOpen={aiSidebarOpen}
-            onToggleAiSidebar={() => setAiSidebarOpen((prev) => !prev)}
+            onToggleAiSidebar={() => {
+              setAiSidebarOpen((prev) => !prev)
+              setHistoryOpen(false)
+            }}
+            isHistoryOpen={historyOpen}
+            onToggleHistory={() => {
+              setHistoryOpen((prev) => !prev)
+              setAiSidebarOpen(false)
+            }}
             onOpenShareDialog={() => setShareDialogOpen(true)}
             onOpenTemplates={() => setTemplatesOpen(true)}
             status={<SyncStatus />}
@@ -72,7 +83,8 @@ export function EditorWorkspaceClient({
               projectId={currentProject.id}
               pendingTemplate={pendingTemplate}
               onTemplateImported={() => setPendingTemplate(null)}
-              insets={{ left: sidebarOpen ? 300 : 0, right: aiSidebarOpen ? 348 : 0 }}
+              insets={{ left: sidebarOpen ? 300 : 0, right: aiSidebarOpen || historyOpen ? 348 : 0 }}
+              fitRequest={fitRequest}
             />
           </main>
 
@@ -92,6 +104,13 @@ export function EditorWorkspaceClient({
             onClose={() => setAiSidebarOpen(false)}
             roomId={roomId}
             projectId={currentProject.id}
+          />
+
+          <HistoryPanel
+            isOpen={historyOpen}
+            projectId={currentProject.id}
+            onClose={() => setHistoryOpen(false)}
+            onRestored={() => setFitRequest((n) => n + 1)}
           />
 
           <ProjectDialogs {...actions} />

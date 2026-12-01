@@ -1,6 +1,6 @@
 "use client"
 
-import { LayoutTemplate, PanelLeftClose, PanelLeftOpen, Share2, Sparkles } from "lucide-react"
+import { History, LayoutTemplate, PanelLeftClose, PanelLeftOpen, Share2, Sparkles } from "lucide-react"
 import { UserButton } from "@clerk/nextjs"
 import { Button } from "@/components/ui/button"
 
@@ -12,6 +12,8 @@ interface EditorNavbarProps {
   onToggleAiSidebar?: () => void
   onOpenShareDialog?: () => void
   onOpenTemplates?: () => void
+  isHistoryOpen?: boolean
+  onToggleHistory?: () => void
   /** Rendered before the workspace actions, e.g. the sync indicator. */
   status?: React.ReactNode
 }
@@ -24,6 +26,8 @@ export function EditorNavbar({
   onToggleAiSidebar,
   onOpenShareDialog,
   onOpenTemplates,
+  isHistoryOpen = false,
+  onToggleHistory,
   status,
 }: EditorNavbarProps) {
   return (
@@ -59,6 +63,18 @@ export function EditorNavbar({
               >
                 <LayoutTemplate className="h-4 w-4" />
                 Templates
+              </Button>
+            ) : null}
+            {onToggleHistory ? (
+              <Button
+                variant={isHistoryOpen ? "default" : "outline"}
+                size="sm"
+                className="gap-2"
+                aria-pressed={isHistoryOpen}
+                onClick={onToggleHistory}
+              >
+                <History className="h-4 w-4" />
+                History
               </Button>
             ) : null}
             {onOpenShareDialog ? (

@@ -11,9 +11,11 @@ interface CanvasRoomProps {
   onTemplateImported?: () => void
   readOnly?: boolean
   insets?: { left: number; right: number }
+  /** Increment to re-frame the canvas (e.g. after restoring a version). */
+  fitRequest?: number
 }
 
-export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, readOnly, insets }: CanvasRoomProps) {
+export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, readOnly, insets, fitRequest }: CanvasRoomProps) {
   return (
     <div className="h-full w-full">
       <ClientSideSuspense fallback={<CanvasLoading />}>
@@ -24,6 +26,7 @@ export function CanvasRoom({ projectId, pendingTemplate, onTemplateImported, rea
             onTemplateImported={onTemplateImported}
             readOnly={readOnly}
             insets={insets}
+            fitRequest={fitRequest}
           />
         </ReactFlowProvider>
       </ClientSideSuspense>

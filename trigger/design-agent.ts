@@ -7,7 +7,8 @@ import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
 import { logger } from "@/lib/logger";
-import { createVersion, type Flow } from "@/lib/canvas-versions";
+// Type-only: the agent core stays free of Prisma so it can run outside Trigger (tests, E2E).
+import type { Flow } from "@/lib/canvas-versions";
 import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
@@ -434,6 +435,7 @@ export const designAgent = task({
     runDesignAgent(payload, {
       liveblocks: getLiveblocks() as unknown as DesignAgentDeps["liveblocks"],
       saveVersion: async (flow, prompt) => {
+        const { createVersion } = await import("@/lib/canvas-versions");
         await createVersion({
           projectId: payload.roomId,
           kind: "AI",

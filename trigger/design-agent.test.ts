@@ -236,7 +236,7 @@ describe("runDesignAgent", () => {
     const deleteUserDb = async () => [{ toolName: "deleteNode" as const, input: { id: "user-db" } }]
 
     it("records the canvas from before the change as a version", async () => {
-      const saveVersion = vi.fn(async (_flow: unknown, _prompt: string) => {})
+      const saveVersion = vi.fn<(flow: unknown, prompt: string) => Promise<void>>(async () => {})
       await runDesignAgent(payload, { ...makeDeps(root, deleteUserDb), saveVersion })
 
       expect(saveVersion).toHaveBeenCalledTimes(1)

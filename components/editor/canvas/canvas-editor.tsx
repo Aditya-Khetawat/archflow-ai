@@ -28,6 +28,7 @@ import { CollaboratorAvatars } from "@/components/editor/canvas/collaborator-ava
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { CanvasReadOnlyContext } from "@/components/editor/canvas/read-only-context"
+import { useVersionCheckpoints } from "@/hooks/useVersionCheckpoints"
 
 const nodeTypes = { canvasNode: CanvasNodeComponent }
 const edgeTypes = { canvasEdge: CanvasEdgeComponent }
@@ -57,11 +58,13 @@ interface CanvasEditorProps {
   readOnly?: boolean
   /** Width in px covered by floating panels on each side; fitting the view keeps nodes clear of them. */
   insets?: { left: number; right: number }
+  /** Increment to re-frame the canvas (e.g. after restoring a version). */
+  fitRequest?: number
 }
 
 const noop = () => {}
 
-export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false, insets }: CanvasEditorProps) {
+export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false, insets, fitRequest = 0 }: CanvasEditorProps) {
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
 
@@ -94,6 +97,15 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
     const timer = setTimeout(() => fitToVisibleArea(400), 120)
     return () => clearTimeout(timer)
   }, [latestSnapshotAt, fitToVisibleArea])
+
+  useEffect(() => {
+    if (fitRequest === 0) return
+    const timer = setTimeout(() => fitToVisibleArea(400), 120)
+    return () => clearTimeout(timer)
+  }, [fitRequest, fitToVisibleArea])
+
+  useVersionCheckpoints(projectId, !readOnly)
+
   const { screenToFlowPosition, zoomIn, zoomOut } = reactFlow
   const wrapperRef = useRef<HTMLDivElement>(null)
 
