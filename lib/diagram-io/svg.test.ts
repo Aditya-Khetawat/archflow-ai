@@ -50,6 +50,13 @@ describe("toSvg", () => {
     expect(toSvg([node("a", "A", 0, 0)], [], { background: null })).not.toMatch(/data-background/)
   })
 
+  it("never lets stored coordinates or sizes inject markup", () => {
+    const evil = { ...node("a", "A", 0, 0), position: { x: '1" onload="alert(1)' as unknown as number, y: 0 }, width: "<script>" as unknown as number }
+    const svg = toSvg([evil, node("b", "B", 300, 0)], [{ id: "e", source: "a", target: "b" }])
+    expect(svg).not.toMatch(/onload|<script/)
+    expect(svg).not.toContain("NaN")
+  })
+
   it("produces an empty but valid image for an empty canvas", () => {
     expect(toSvg([], [])).toMatch(/^<svg[^>]*viewBox="0 0 \d+ \d+"[\s\S]*<\/svg>$/)
   })

@@ -23,9 +23,21 @@ const escapeXml = (s: string) =>
 
 const round = (n: number) => Math.round(n * 10) / 10
 
+/** Canvas data comes from collaborators, so every number is checked before it reaches markup. */
+const finite = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback)
+
 function boxOf(n: DiagramNode): Box {
   const fallback = SHAPE_DEFAULTS[n.data.shape ?? "rectangle"] ?? SHAPE_DEFAULTS.rectangle
-  return { x: n.position.x, y: n.position.y, width: n.width ?? fallback.width, height: n.height ?? fallback.height }
+  const size = (v: unknown, d: number) => {
+    const x = finite(v, d)
+    return x > 0 ? x : d
+  }
+  return {
+    x: finite(n.position?.x, 0),
+    y: finite(n.position?.y, 0),
+    width: size(n.width, fallback.width),
+    height: size(n.height, fallback.height),
+  }
 }
 
 function anchor(box: Box, side: Side) {
