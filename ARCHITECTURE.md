@@ -67,6 +67,26 @@ Snapshots (last 5) live in room storage. "Undo last AI change" restores the newe
 
 Liveblocks undo/redo is per client and covers that client's storage writes. Team chat is written inside `room.history.disable()`, and AI prompts and replies are written server-side, so Ctrl+Z on the canvas never removes a message. A template import is one batched write, so one undo reverts it.
 
+## Environments
+
+| | Database | Background tasks (Trigger.dev) | Deployed by |
+|---|---|---|---|
+| Production (`main`) | Production Postgres | Production environment | Vercel on push; migrations and `trigger.dev deploy` by hand, after review |
+| Preview (any other branch) | Shared **staging** Postgres | Preview branch with the git branch's name | Vercel builds the app; `.github/workflows/preview.yml` migrates staging and deploys the tasks |
+| Local | Staging Postgres | Development environment (`trigger.dev dev`) | `npm run dev` |
+
+Previews and local development never touch production data. The Trigger.dev SDK routes a preview deployment's runs to the preview branch named by `VERCEL_GIT_COMMIT_REF`, so background jobs write to staging too. Liveblocks, Clerk (development instance) and Gemini are shared; rooms are keyed by project ID, and staging project IDs never collide with production ones.
+
+All previews share one staging database rather than one database per branch. That keeps production on Prisma Postgres (which has no branching) and costs nothing; the trade-off is that two branches with conflicting migrations would need staging reset by hand.
+
+### One-time setup
+
+1. **Prisma Console:** create a second database (e.g. `archflow-staging`) and copy its connection string.
+2. **Trigger.dev:** enable the Preview environment, copy its secret key (`tr_preview_…`), and set its environment variables: `DATABASE_URL` (staging), `LIVEBLOCKS_SECRET_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`. Create a personal access token for CI.
+3. **GitHub** (Settings → Secrets and variables → Actions): secrets `STAGING_DATABASE_URL` and `TRIGGER_ACCESS_TOKEN`; variable `TRIGGER_PROJECT_REF`.
+4. **Vercel** (archflow-ai → Settings → Environment Variables): limit the existing `DATABASE_URL` and `TRIGGER_SECRET_KEY` to Production, then add Preview-only values: the staging connection string and the `tr_preview_…` key.
+5. **Local:** point `DATABASE_URL` in `.env.local` at staging and run `npx prisma migrate deploy`.
+
 ## Decisions
 
 - **Plan-then-apply instead of letting tools mutate directly.** Validating the whole plan first means a bad tool call can't leave the canvas half-edited, and the change lands as one atomic mutation.

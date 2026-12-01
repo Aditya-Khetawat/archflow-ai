@@ -1,0 +1,70 @@
+name: Preview environment
+
+# Every branch except main gets a working preview stack:
+#   - Vercel builds the preview deployment itself (Preview env vars point at staging).
+#   - This workflow keeps the staging database migrated and deploys the background
+#     tasks to the Trigger.dev preview branch of the same name, which the preview
+#     deployment's AI runs are routed to (the SDK reads VERCEL_GIT_COMMIT_REF).
+# Production is never touched here: main's migrations and Trigger deploys stay manual.
+# Each job skips itself (with a notice) until its secret is configured.
+
+on:
+  push:
+    branches-ignore: [main]
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: false # never stop a migration halfway
+
+jobs:
+  config:
+    name: Check preview configuration
+    runs-on: ubuntu-latest
+    outputs:
+      staging: ${{ steps.check.outputs.staging }}
+      trigger: ${{ steps.check.outputs.trigger }}
+    steps:
+      - id: check
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+        run: |
+          if [ -n "$STAGING_DATABASE_URL" ]; then echo "staging=true" >> "$GITHUB_OUTPUT"; else echo "::notice::STAGING_DATABASE_URL is not set; skipping staging migrations."; fi
+          if [ -n "$TRIGGER_ACCESS_TOKEN" ]; then echo "trigger=true" >> "$GITHUB_OUTPUT"; else echo "::notice::TRIGGER_ACCESS_TOKEN is not set; skipping the Trigger.dev preview deploy."; fi
+
+  staging-migrations:
+    name: Migrate the staging database
+    needs: config
+    if: needs.config.outputs.staging == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate status
+
+  trigger-preview:
+    name: Deploy tasks to the Trigger.dev preview branch
+    needs: config
+    if: needs.config.outputs.trigger == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+      TRIGGER_PROJECT_REF: ${{ vars.TRIGGER_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        run: npx -y trigger.dev@4.5.9 deploy --env preview --branch "${GITHUB_REF_NAME}" --skip-update-check

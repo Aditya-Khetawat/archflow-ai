@@ -54,7 +54,7 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
    NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
    NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
 
-   # Postgres
+   # Postgres: the staging database, never production (see ARCHITECTURE.md → Environments)
    DATABASE_URL=
 
    # Liveblocks
@@ -89,6 +89,8 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
    ```
 
 Open http://localhost:3000.
+
+Preview deployments (every branch except `main`) run against a shared staging database and Trigger.dev preview branches; see [ARCHITECTURE.md → Environments](ARCHITECTURE.md#environments) for how they're wired and the one-time setup.
 
 ### Public demo
 
