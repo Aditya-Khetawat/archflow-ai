@@ -64,6 +64,11 @@ interface CanvasEditorProps {
 
 const noop = () => {}
 
+// Must be a stable object: React Flow copies this prop into its store on every change,
+// which would overwrite the options of a fitView() call that is still queued (such as
+// the inset-aware re-fit after an AI change) if a re-render lands before it runs.
+const READ_ONLY_FIT_OPTIONS = { padding: 0.15 }
+
 export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, readOnly = false, insets, fitRequest = 0 }: CanvasEditorProps) {
   const { nodes, edges, onNodesChange, onEdgesChange, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({ suspense: true })
@@ -298,7 +303,7 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
         elementsSelectable={!readOnly}
         deleteKeyCode={readOnly ? null : undefined}
         fitView={readOnly}
-        fitViewOptions={{ padding: 0.15 }}
+        fitViewOptions={READ_ONLY_FIT_OPTIONS}
         minZoom={0.2}
         className="bg-bg-base"
       >
