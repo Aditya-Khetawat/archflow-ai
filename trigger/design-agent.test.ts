@@ -232,6 +232,38 @@ describe("runDesignAgent", () => {
     ])
   })
 
+  describe("version history", () => {
+    const deleteUserDb = async () => [{ toolName: "deleteNode" as const, input: { id: "user-db" } }]
+
+    it("records the canvas from before the change as a version", async () => {
+      const saveVersion = vi.fn(async (_flow: unknown, _prompt: string) => {})
+      await runDesignAgent(payload, { ...makeDeps(root, deleteUserDb), saveVersion })
+
+      expect(saveVersion).toHaveBeenCalledTimes(1)
+      const [flow, prompt] = saveVersion.mock.calls[0] as [{ nodes: Record<string, unknown> }, string]
+      expect(Object.keys(flow.nodes).sort()).toEqual(["api", "user-db"])
+      expect(prompt).toBe("design")
+      expect(nodeIds(root)).toEqual(["api"])
+    })
+
+    it("doesn't record a version when nothing was applied", async () => {
+      const saveVersion = vi.fn(async () => {})
+      const finalizeOnly = async () => [{ toolName: "finalizeDesign" as const, input: { summary: "Nothing to do." } }]
+      await runDesignAgent(payload, { ...makeDeps(root, finalizeOnly), saveVersion })
+      expect(saveVersion).not.toHaveBeenCalled()
+    })
+
+    it("still succeeds when recording the version fails", async () => {
+      const saveVersion = vi.fn(async () => {
+        throw new Error("db down")
+      })
+      await expect(runDesignAgent(payload, { ...makeDeps(root, deleteUserDb), saveVersion })).resolves.toEqual(
+        expect.objectContaining({ success: true })
+      )
+      expect(nodeIds(root)).toEqual(["api"])
+    })
+  })
+
   it("saves a snapshot of the previous canvas before applying changes", async () => {
     const deps = makeDeps(root, async () => [{ toolName: "deleteNode", input: { id: "user-db" } }])
 

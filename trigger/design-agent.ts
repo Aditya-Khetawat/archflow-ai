@@ -7,6 +7,7 @@ import { getLiveblocks } from "@/lib/liveblocks";
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
 import { logger } from "@/lib/logger";
+import { createVersion, type Flow } from "@/lib/canvas-versions";
 import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
@@ -172,6 +173,8 @@ export interface DesignAgentDeps {
   };
   /** Asks the model for a plan; returns the tool calls it made. */
   generate(args: { system: string; prompt: string }): Promise<ToolCall[]>;
+  /** Records the canvas from before an applied AI change in version history. */
+  saveVersion?(flow: Flow, prompt: string): Promise<void>;
 }
 
 type DesignPayload = { prompt: string; roomId: string; userId: string };
@@ -367,6 +370,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       await status(`Placing ${addCount} node${addCount !== 1 ? "s" : ""} on the canvas…`, "thinking");
     }
     // One atomic write: snapshot, canvas changes and the reply land together.
+    let before: Flow | null = null;
     await lb.mutateStorage(payload.roomId, ({ root }) => {
       const flow = root.get("flow") as (StorageNode & { toJSON(): unknown }) | undefined;
       const nodes = flow?.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
@@ -376,12 +380,19 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
         throw new Error("This project's canvas isn't initialised; open it once and try again.");
       }
       if (actions.length > 0) {
+        before = flow.toJSON() as Flow;
         saveSnapshot(root, flow);
         for (const call of actions) applyToolCall(call, nodes, edges);
       }
       appendMessageToRoot(root, "architect", assistantMessage(summary));
     });
 
+    if (before && deps.saveVersion) {
+      // History is best-effort: the room snapshot still backs "Undo AI change".
+      await deps.saveVersion(before, payload.prompt).catch((err) =>
+        logger.error("design_agent.version_save_failed", { roomId: payload.roomId, err })
+      );
+    }
     await status(summary, "complete");
     return { success: true, actionsApplied: actions.length, summary };
   } catch (error) {
@@ -422,6 +433,15 @@ export const designAgent = task({
   run: async (payload: DesignPayload) =>
     runDesignAgent(payload, {
       liveblocks: getLiveblocks() as unknown as DesignAgentDeps["liveblocks"],
+      saveVersion: async (flow, prompt) => {
+        await createVersion({
+          projectId: payload.roomId,
+          kind: "AI",
+          label: prompt.trim().slice(0, 120),
+          author: { id: null, name: "ArchFlow AI" },
+          flow,
+        });
+      },
       generate: async ({ system, prompt }) => {
         const result = await withGeminiFallback(
           (model) =>
