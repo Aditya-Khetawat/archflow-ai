@@ -253,6 +253,16 @@ describe("runDesignAgent", () => {
       expect(saveVersion).not.toHaveBeenCalled()
     })
 
+    it("reports completion before recording the version, so a slow database can't hold up the user", async () => {
+      const saveVersion = vi.fn<(flow: unknown, prompt: string) => Promise<void>>(async () => {})
+      const deps = { ...makeDeps(root, deleteUserDb), saveVersion }
+      await runDesignAgent(payload, deps)
+      const broadcast = deps.liveblocks.broadcastEvent as ReturnType<typeof vi.fn>
+      const completeAt = broadcast.mock.calls.findIndex(([, e]) => (e as { status: string }).status === "complete")
+      expect(completeAt).toBeGreaterThanOrEqual(0)
+      expect(broadcast.mock.invocationCallOrder[completeAt]).toBeLessThan(saveVersion.mock.invocationCallOrder[0])
+    })
+
     it("still succeeds when recording the version fails", async () => {
       const saveVersion = vi.fn(async () => {
         throw new Error("db down")

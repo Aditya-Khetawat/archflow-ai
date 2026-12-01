@@ -120,12 +120,49 @@ describe("maybeCheckpoint", () => {
     )
   })
 
-  it("takes the per-project lock before checking for recent autosaves", async () => {
+  it("reads the room before taking the lock, so the lock is never held across network I/O", async () => {
     await maybeCheckpoint("p1")
-    expect(mocks.executeRaw).toHaveBeenCalled()
-    expect(mocks.executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.canvasVersion.findFirst.mock.invocationCallOrder[0]
-    )
+    expect(mocks.executeRaw).toHaveBeenCalledTimes(1)
+    expect(mocks.getStorageDocument.mock.invocationCallOrder[0]).toBeLessThan(mocks.executeRaw.mock.invocationCallOrder[0])
+  })
+
+  it("re-checks for a recent autosave under the lock, so concurrent nudges save one version", async () => {
+    // First check (before the room read) sees nothing; the re-check under the lock sees
+    // the autosave a concurrent nudge just committed.
+    mocks.canvasVersion.findFirst
+      .mockImplementationOnce(async () => null)
+      .mockImplementation(async ({ where }) => (where.kind === "AUTO" ? recentAuto : null))
+    expect(await maybeCheckpoint("p1")).toEqual({ saved: false, reason: "recent" })
+    expect(mocks.canvasVersion.create).not.toHaveBeenCalled()
+    const lockAt = mocks.executeRaw.mock.invocationCallOrder[0]
+    expect(mocks.canvasVersion.findFirst.mock.invocationCallOrder.some((n) => n > lockAt)).toBe(true)
+  })
+
+  describe("final checkpoint when an editor leaves", () => {
+    const autoAgo = (ms: number) => ({ id: "auto", kind: "AUTO", createdAt: new Date(Date.now() - ms), contentHash: "x" })
+
+    it("saves the last edits even when an autosave is a few minutes old", async () => {
+      mocks.canvasVersion.findFirst.mockImplementation(async ({ where }) => {
+        if (where.kind !== "AUTO") return null
+        const since = where.createdAt.gte.getTime()
+        const auto = autoAgo(4 * 60_000)
+        return auto.createdAt.getTime() >= since ? auto : null
+      })
+      expect(await maybeCheckpoint("p1", { final: true })).toEqual({ saved: true })
+    })
+
+    it("still allows at most one autosave a minute", async () => {
+      mocks.canvasVersion.findFirst.mockImplementation(async ({ where }) => (where.kind === "AUTO" ? autoAgo(20_000) : null))
+      expect(await maybeCheckpoint("p1", { final: true })).toEqual({ saved: false, reason: "recent" })
+      expect(mocks.getStorageDocument).not.toHaveBeenCalled()
+    })
+
+    it("still skips an unchanged canvas", async () => {
+      mocks.canvasVersion.findFirst.mockImplementation(async ({ where }) =>
+        where.kind === "AUTO" ? null : { id: "m", kind: "MANUAL", contentHash: hashFlow(ROOM_FLOW) }
+      )
+      expect(await maybeCheckpoint("p1", { final: true })).toEqual({ saved: false, reason: "unchanged" })
+    })
   })
 
   it("skips a canvas larger than 2 MB", async () => {

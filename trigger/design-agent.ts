@@ -388,13 +388,14 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       appendMessageToRoot(root, "architect", assistantMessage(summary));
     });
 
+    await status(summary, "complete");
     if (before && deps.saveVersion) {
-      // History is best-effort: the room snapshot still backs "Undo AI change".
+      // History is best-effort and comes after the user sees completion: the room
+      // snapshot still backs "Undo AI change" if the database is slow or down.
       await deps.saveVersion(before, payload.prompt).catch((err) =>
         logger.error("design_agent.version_save_failed", { roomId: payload.roomId, err })
       );
     }
-    await status(summary, "complete");
     return { success: true, actionsApplied: actions.length, summary };
   } catch (error) {
     logger.error("design_agent.run_failed", { roomId: payload.roomId, err: error });

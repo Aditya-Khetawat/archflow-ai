@@ -2,14 +2,24 @@
 
 import { useEffect, useRef } from "react"
 import { useStorage } from "@liveblocks/react"
+import type { CheckpointResult } from "@/lib/canvas-versions"
 
 /** How often an editor with unsaved changes nudges the server. The server allows one autosave per 10 minutes. */
 export const NUDGE_INTERVAL_MS = 60_000
 
 /**
- * Nudges the server to take an autosave while the canvas is changing, and once
- * more when the tab is hidden or closed. The request carries no canvas data: the
- * server reads the room itself and decides whether a version is due.
+ * Whether a checkpoint response means this editor's changes are taken care of.
+ * "recent" is not: the edits still need an autosave once the window opens.
+ */
+export function checkpointSettled(result: CheckpointResult | null): boolean {
+  return result !== null && (result.saved || result.reason !== "recent")
+}
+
+/**
+ * Nudges the server to take an autosave while the canvas is changing, and sends a
+ * final checkpoint when the tab is hidden or closed so a session's last edits are
+ * kept. The requests carry no canvas data: the server reads the room itself and
+ * decides whether a version is due.
  */
 export function useVersionCheckpoints(projectId: string, enabled: boolean) {
   const flow = useStorage((root) => root.flow)
@@ -27,15 +37,17 @@ export function useVersionCheckpoints(projectId: string, enabled: boolean) {
 
     const nudge = () => {
       if (!dirtyRef.current) return
-      fetch(url, { method: "POST", keepalive: true })
-        .then((res) => {
-          if (res.ok) dirtyRef.current = false
+      fetch(url, { method: "POST" })
+        .then((res) => (res.ok ? (res.json() as Promise<CheckpointResult>) : null))
+        .then((result) => {
+          if (checkpointSettled(result)) dirtyRef.current = false
         })
         .catch(() => {})
     }
+    // Fire-and-forget: the response can't be read, so the edits stay pending. If the
+    // tab comes back, the next nudge settles them (usually as "unchanged").
     const flush = () => {
-      if (!dirtyRef.current) return
-      if (navigator.sendBeacon?.(url)) dirtyRef.current = false
+      if (dirtyRef.current) navigator.sendBeacon?.(`${url}?final=1`)
     }
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush()

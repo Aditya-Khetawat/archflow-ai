@@ -133,30 +133,42 @@ export async function createVersion(args: {
   return insertVersion(prisma, args)
 }
 
-type CheckpointResult = { saved: boolean; reason?: "recent" | "empty" | "unchanged" | "too_large" }
+export type CheckpointResult = { saved: boolean; reason?: "recent" | "empty" | "unchanged" | "too_large" }
+
+/** Minimum gap between autosaves for a final checkpoint (an editor leaving the page). */
+export const FINAL_CHECKPOINT_FLOOR_MS = 60 * 1000
 
 /**
- * Saves an autosave of the room's canvas if the last one is older than the autosave
- * interval and the canvas changed. A per-project advisory lock means concurrent
- * nudges from several editors save at most one version.
+ * Saves an autosave of the room's canvas if the last one is old enough and the canvas
+ * changed. Normally one autosave per AUTOSAVE_INTERVAL_MS; a final checkpoint (sent when
+ * an editor leaves) only needs FINAL_CHECKPOINT_FLOOR_MS, so a session's last edits land.
+ *
+ * The room is read outside any transaction, so a slow Liveblocks call never holds a
+ * database connection or the lock. The insert runs under a per-project advisory lock
+ * and re-checks for a recent autosave, so concurrent nudges save at most one version.
  */
-export async function maybeCheckpoint(projectId: string): Promise<CheckpointResult> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`versions:${projectId}`}))`
-
-    const recent = await tx.canvasVersion.findFirst({
-      where: { projectId, kind: "AUTO", createdAt: { gte: new Date(Date.now() - AUTOSAVE_INTERVAL_MS) } },
+export async function maybeCheckpoint(projectId: string, opts: { final?: boolean } = {}): Promise<CheckpointResult> {
+  const window = opts.final ? FINAL_CHECKPOINT_FLOOR_MS : AUTOSAVE_INTERVAL_MS
+  const recentAuto = (db: Db) =>
+    db.canvasVersion.findFirst({
+      where: { projectId, kind: "AUTO", createdAt: { gte: new Date(Date.now() - window) } },
       select: { id: true },
     })
-    if (recent) return { saved: false, reason: "recent" as const }
 
-    const flow = await readRoomFlow(projectId)
-    if (Object.keys(flow.nodes).length === 0 && Object.keys(flow.edges).length === 0) {
-      return { saved: false, reason: "empty" as const }
-    }
-    if (tooLarge(flow)) return { saved: false, reason: "too_large" as const }
+  // Cheap pre-check: most nudges stop here without touching Liveblocks.
+  if (await recentAuto(prisma)) return { saved: false, reason: "recent" }
 
-    const contentHash = hashFlow(flow)
+  const flow = await readRoomFlow(projectId)
+  if (Object.keys(flow.nodes).length === 0 && Object.keys(flow.edges).length === 0) {
+    return { saved: false, reason: "empty" }
+  }
+  if (tooLarge(flow)) return { saved: false, reason: "too_large" }
+  const contentHash = hashFlow(flow)
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`versions:${projectId}`}))`
+    if (await recentAuto(tx)) return { saved: false, reason: "recent" as const }
+
     const latest = await tx.canvasVersion.findFirst({
       where: { projectId },
       orderBy: { createdAt: "desc" },
@@ -166,7 +178,7 @@ export async function maybeCheckpoint(projectId: string): Promise<CheckpointResu
 
     await insertVersion(tx, { projectId, kind: "AUTO", author: { id: null, name: null }, flow, contentHash })
     return { saved: true }
-  }, { timeout: 15_000 }) // includes one Liveblocks read
+  })
 }
 
 /** Newest first, without canvas data. */

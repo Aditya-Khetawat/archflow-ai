@@ -134,7 +134,12 @@ describe("POST versions/checkpoint", () => {
     const res = await calls.checkpoint()
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ saved: false, reason: "recent" })
-    expect(mocks.maybeCheckpoint).toHaveBeenCalledWith("p1")
+    expect(mocks.maybeCheckpoint).toHaveBeenCalledWith("p1", { final: false })
+  })
+
+  it("treats ?final=1 (an editor leaving) as a final checkpoint", async () => {
+    await checkpointRoute(empty("/api/projects/p1/versions/checkpoint?final=1"), ctx)
+    expect(mocks.maybeCheckpoint).toHaveBeenCalledWith("p1", { final: true })
   })
 })
 
