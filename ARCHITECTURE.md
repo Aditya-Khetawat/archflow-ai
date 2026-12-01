@@ -19,8 +19,9 @@ flowchart LR
 | Concern | Lives in | Why |
 |---|---|---|
 | Who owns a project, who it's shared with | Postgres `Project`, `ProjectCollaborator` | Relational, queried on every request |
-| The canvas, team chat and AI conversation | Liveblocks room storage (CRDT) | Concurrent edits merge without conflicts; presence and cursors come for free. This is the only copy of the canvas; there is no second autosave store to keep in sync. |
+| The canvas, team chat and AI conversation | Liveblocks room storage (CRDT) | Concurrent edits merge without conflicts; presence and cursors come for free. This is the live copy of the canvas; version history keeps point-in-time copies, never a second live store. |
 | AI runs | Trigger.dev tasks, tracked in `TaskRun` | Generation takes 10–60 s, longer than a serverless request should live; runs are durable and observable |
+| Canvas versions | Postgres `CanvasVersion` (flow JSON + metadata) | History must not slow down opening a room, so it stays out of room storage; one row per version with counts and a content hash for cheap listing and dedupe |
 | Generated specs | Postgres (`ProjectSpec.content`) | A few kilobytes of Markdown per spec; storing it with its metadata means one write and no second service in the critical path. Older specs are still read from Vercel Blob. |
 
 A project's ID is also its Liveblocks room ID.
@@ -51,6 +52,15 @@ Snapshots (last 5) live in room storage. "Undo last AI change" restores the newe
 
 `lib/gemini.ts` tries a list of models in order and moves to the next on rate limits, overload, 5xx responses and timeouts, including errors the AI SDK wraps after its own retries. Override the list with `GEMINI_MODELS`.
 
+### Version history
+
+`lib/canvas-versions.ts` saves versions to Postgres. The server always reads the canvas from the room itself (`getStorageDocument`); browsers never upload canvas data, so a version can't be forged.
+
+- **Autosave:** while the canvas changes, each editor nudges `POST /versions/checkpoint` at most once a minute, and once more via `sendBeacon` when the tab is hidden. Under a per-project advisory lock, the server skips the nudge if an autosave is under 10 minutes old (before touching Liveblocks), if the canvas is empty, or if it matches the newest version's hash.
+- **Named versions** from the History panel, and **before-AI versions** written by the design agent after it applies a change (best-effort; the room snapshot still backs "Undo last AI change").
+- **Restore:** the route first saves the current canvas as a "before restore" version and only then returns the target. The browser applies it with one `useMutation` (`replaceFlow`), so it syncs to everyone and one Ctrl+Z undoes it. If the backup fails, nothing is restored.
+- **Retention:** the newest 50 automatic versions (autosave, AI, before-restore) per project; named versions are kept (up to 200).
+
 ### Messages and undo
 
 Liveblocks undo/redo is per client and covers that client's storage writes. Team chat is written inside `room.history.disable()`, and AI prompts and replies are written server-side, so Ctrl+Z on the canvas never removes a message. A template import is one batched write, so one undo reverts it.
@@ -58,7 +68,7 @@ Liveblocks undo/redo is per client and covers that client's storage writes. Team
 ## Decisions
 
 - **Plan-then-apply instead of letting tools mutate directly.** Validating the whole plan first means a bad tool call can't leave the canvas half-edited, and the change lands as one atomic mutation.
-- **Snapshots in room storage instead of a database table.** Undo then works for everyone in the room instantly, needs no migration, and is bounded (5 × canvas size).
+- **Snapshots in room storage for undo, Postgres for history.** The last 5 pre-AI snapshots live in the room so "Undo last AI change" is instant for everyone and bounded (5 × canvas size). Long-lived history goes to Postgres, because everything in room storage is downloaded by every client on open.
 - **Rate limiting in Postgres instead of Redis.** Every AI run already writes a `TaskRun` row, so the limit needs no new infrastructure; the advisory lock makes it atomic.
 - **Access tokens instead of ID tokens for Liveblocks.** ID tokens rely on permissions stored on the room, which the app never revoked; access tokens carry the permission themselves.
 

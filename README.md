@@ -14,6 +14,7 @@ Describe a system in plain English. An AI agent plans the change as structured t
 
 - **Collaborative canvas:** six node shapes, labeled edges, live cursors and presence, multi-user undo/redo (React Flow + Liveblocks).
 - **AI architect:** natural-language edits to the diagram, applied atomically and reversible with *Undo last AI change*. Fresh designs are auto-laid out, with edges routed between facing sides. Falls back across Gemini models when one is rate-limited, overloaded or slow.
+- **Version history:** autosaves every 10 minutes while people edit, named versions, and a version before every AI change. Preview any version and restore it for everyone; a restore is one undo step and saves the current canvas first.
 - **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
 - **Team chat and sharing:** a shared chat per project; invite collaborators by email, and only owners can manage access.
 - **Starter templates:** microservices, event-driven, CI/CD.
@@ -127,7 +128,7 @@ Then run `npx playwright install chromium` once and `npm run test:e2e`. Tests cr
 app/            Pages and API routes (projects, sharing, specs, AI, Liveblocks auth)
 components/     Editor UI: canvas, AI panel, dialogs; ui/ holds shadcn primitives
 hooks/          Client hooks (project actions and sharing, keyboard shortcuts)
-lib/            Access checks, rate limiting, Gemini fallback, diagram layout, canvas snapshots, room messages, logging
+lib/            Access checks, rate limiting, Gemini fallback, diagram layout, canvas snapshots and versions, room messages, logging
 scripts/        One-off scripts (demo seeding)
 trigger/        Trigger.dev tasks: design agent and spec generator
 prisma/         Schema and migrations
