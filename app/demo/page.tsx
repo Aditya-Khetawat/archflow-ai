@@ -6,7 +6,7 @@ import { getDemoProjectId } from "@/lib/demo"
 import { prisma } from "@/lib/prisma"
 
 export const metadata: Metadata = {
-  title: "Live demo · ArchFlow AI",
+  title: "Live demo",
   description: "A read-only architecture designed with ArchFlow AI's collaborative canvas and AI architect.",
 }
 

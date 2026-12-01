@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { AccessDenied } from "@/components/editor/access-denied"
 import { EditorWorkspaceClient } from "@/components/editor/editor-workspace-client"
@@ -6,6 +7,14 @@ import {
   getAccessibleProject,
   getCurrentProjectIdentity,
 } from "@/lib/project-access"
+
+/** The tab shows the project name; nothing is revealed without access. */
+export async function generateMetadata(props: PageProps<"/editor/[roomId]">): Promise<Metadata> {
+  const identity = await getCurrentProjectIdentity()
+  const { roomId } = await props.params
+  const project = identity.userId ? await getAccessibleProject(roomId, identity) : null
+  return { title: project?.name ?? "Workspace" }
+}
 
 export default async function EditorWorkspacePage(
   props: PageProps<"/editor/[roomId]">

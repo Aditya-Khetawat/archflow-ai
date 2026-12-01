@@ -17,11 +17,17 @@ const geistMono = Geist_Mono({
 const description =
   "Design system architecture by describing it. An AI architect lays out your system on a canvas your team edits together in real time."
 
+// Absolute URLs for link previews: Vercel provides the production domain, locally the dev server.
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000"
+
 export const metadata: Metadata = {
-  title: "ArchFlow AI",
+  metadataBase: new URL(siteUrl),
+  title: { default: "ArchFlow AI", template: "%s · ArchFlow AI" },
   description,
-  openGraph: { title: "ArchFlow AI", description, type: "website" },
-  twitter: { card: "summary", title: "ArchFlow AI", description },
+  openGraph: { title: "ArchFlow AI", description, type: "website", siteName: "ArchFlow AI" },
+  twitter: { card: "summary_large_image", title: "ArchFlow AI", description },
 }
 
 export default function RootLayout({

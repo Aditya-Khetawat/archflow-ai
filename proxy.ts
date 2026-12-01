@@ -8,6 +8,10 @@ const isPublicRoute = createRouteMatcher([
   `${signUpUrl}(.*)`,
   "/", // landing page
   "/demo", // read-only public demo
+  // Generated icons and link-preview images: crawlers fetch them signed out.
+  "/opengraph-image(.*)",
+  "/apple-icon(.*)",
+  "/icon(.*)",
   // Checks project access itself and serves read-only demo tokens to signed-out visitors.
   "/api/liveblocks-auth",
 ])

@@ -26,6 +26,11 @@ test.describe("workspace", () => {
     await deleteProject(page, page.url().split("/").pop()!)
   })
 
+  test("the browser tab shows the project name", async ({ page }) => {
+    await openProject(page, projectId)
+    await expect(page).toHaveTitle("E2E workspace · ArchFlow AI")
+  })
+
   test("importing a template replaces the canvas, and one undo restores it", async ({ page }) => {
     await openProject(page, projectId)
 

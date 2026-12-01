@@ -21,3 +21,21 @@ test("private projects stay private to signed-out visitors", async ({ request })
   const res = await request.post("/api/liveblocks-auth", { data: { room: "some-private-project" } })
   expect(res.status()).toBe(401)
 })
+
+test("link previews show a branded image and the app has its own icon", async ({ page, request }) => {
+  await page.goto("/")
+  const og = await page.locator('meta[property="og:image"]').getAttribute("content")
+  expect(og).toMatch(/^https?:\/\/.+\/opengraph-image/)
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image")
+
+  const image = await request.get(new URL(og!).pathname + new URL(og!).search)
+  expect(image.status()).toBe(200)
+  expect(image.headers()["content-type"]).toContain("image/png")
+
+  const apple = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href")
+  expect((await request.get(apple!)).headers()["content-type"]).toContain("image/png")
+
+  const icon = await page.locator('link[rel="icon"]').first().getAttribute("href")
+  expect(icon).toMatch(/\/icon/)
+  expect((await request.get("/favicon.ico")).status()).toBe(404) // the stock Next.js icon is gone
+})
