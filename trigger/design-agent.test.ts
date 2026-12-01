@@ -168,6 +168,59 @@ describe("runDesignAgent", () => {
     expect(prompt).not.toContain('"position"')
   })
 
+  it("fails clearly instead of silently skipping when the room has no canvas", async () => {
+    const bare = new LiveObject<LsonObject>({})
+    await expect(
+      runDesignAgent(payload, makeDeps(bare, async () => [
+        { toolName: "addNode", input: { id: "a", label: "A", shape: "rectangle", colorIndex: 1, x: 0, y: 0 } },
+        { toolName: "finalizeDesign", input: { summary: "Done." } },
+      ]))
+    ).rejects.toThrow(/canvas/i)
+  })
+
+  describe("incomplete plans", () => {
+    const addNode = (id: string) => ({
+      toolName: "addNode" as const,
+      input: { id, label: id, shape: "rectangle", colorIndex: 1, x: 0, y: 0 },
+    })
+    const finalize = { toolName: "finalizeDesign" as const, input: { summary: "Done." } }
+
+    it("asks again when the model stops before finalizing, and applies the finished plan", async () => {
+      const empty = makeRoom()
+      const generate = vi
+        .fn<DesignAgentDeps["generate"]>()
+        .mockResolvedValueOnce([addNode("only-one")])
+        .mockResolvedValueOnce([addNode("a"), addNode("b"), addNode("c"), finalize])
+
+      const result = await runDesignAgent(payload, makeDeps(empty, generate))
+
+      expect(generate).toHaveBeenCalledTimes(2)
+      expect(nodeIds(empty)).toEqual(["a", "b", "c"])
+      expect(result.summary).toBe("Done.")
+    })
+
+    it("applies the most complete attempt and says so when the model never finishes", async () => {
+      const empty = makeRoom()
+      const generate = vi
+        .fn<DesignAgentDeps["generate"]>()
+        .mockResolvedValueOnce([addNode("a")])
+        .mockResolvedValueOnce([addNode("a"), addNode("b")])
+
+      await runDesignAgent(payload, makeDeps(empty, generate))
+
+      expect(nodeIds(empty)).toEqual(["a", "b"])
+      expect(architectMessages(empty)).toEqual([
+        expect.objectContaining({ role: "assistant", content: expect.stringMatching(/may be incomplete/i) }),
+      ])
+    })
+
+    it("does not retry a finished plan", async () => {
+      const generate = vi.fn<DesignAgentDeps["generate"]>().mockResolvedValue([addNode("a"), finalize])
+      await runDesignAgent(payload, makeDeps(makeRoom(), generate))
+      expect(generate).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it("posts its summary to the AI conversation as the assistant", async () => {
     const deps = makeDeps(root, async () => [
       { toolName: "addNode", input: { id: "cache", label: "Redis", shape: "cylinder", colorIndex: 7, x: 0, y: 0 } },

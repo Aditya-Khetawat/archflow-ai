@@ -1,5 +1,5 @@
 import { task } from "@trigger.dev/sdk/v3";
-import { generateText, tool } from "ai";
+import { generateText, hasToolCall, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { LiveObject } from "@liveblocks/client";
 import type { LiveblocksNode, LiveblocksEdge } from "@liveblocks/react-flow";
@@ -71,7 +71,8 @@ GENERATION RULES:
 INSTRUCTIONS:
 - Call addNode for each node you want to place on the canvas
 - Call addEdge for each connection between nodes
-- Call finalizeDesign last with a 1-2 sentence summary of what was designed`;
+- Call finalizeDesign last with a 1-2 sentence summary of what was designed
+- You can make many tool calls at once. Keep going until every component and connection the user asked for is placed; only then call finalizeDesign`;
 }
 
 function clampColor(idx: number): number {
@@ -174,6 +175,25 @@ export interface DesignAgentDeps {
 }
 
 type DesignPayload = { prompt: string; roomId: string; userId: string };
+
+/** Planning attempts before applying the most complete partial plan. */
+export const MAX_PLAN_ATTEMPTS = 2;
+
+/**
+ * A plan is finished when the model calls finalizeDesign. Smaller fallback models
+ * sometimes stop after one or two tool calls; ask again, and if the model still
+ * doesn't finish, use the attempt with the most actions.
+ */
+async function planDesign(deps: DesignAgentDeps, args: { system: string; prompt: string }) {
+  let best: ToolCall[] = [];
+  for (let attempt = 1; attempt <= MAX_PLAN_ATTEMPTS; attempt++) {
+    const calls = await deps.generate(args);
+    if (calls.some((c) => c.toolName === "finalizeDesign")) return { toolCalls: calls, finished: true };
+    if (calls.length > best.length) best = calls;
+    logger.warn("design_agent.plan_incomplete", { attempt, toolCalls: calls.length });
+  }
+  return { toolCalls: best, finished: false };
+}
 
 type StoredNode = {
   position?: { x: number; y: number };
@@ -327,7 +347,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
     const doc = await lb.getStorageDocument(payload.roomId, "json").catch(() => null);
     const { context, nodeIds, boxes } = describeCanvas(doc);
 
-    const toolCalls = await deps.generate({
+    const { toolCalls, finished } = await planDesign(deps, {
       system: buildSystemPrompt(),
       prompt: `User request: ${payload.prompt}\n\n${context}`,
     });
@@ -335,9 +355,11 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       throw new Error("AI did not generate any design actions. Please refine your prompt.");
     }
 
-    const summary =
-      (toolCalls.find((c) => c.toolName === "finalizeDesign")?.input as { summary?: string } | undefined)
-        ?.summary ?? "Design applied to canvas.";
+    const finalSummary = (toolCalls.find((c) => c.toolName === "finalizeDesign")?.input as { summary?: string } | undefined)
+      ?.summary;
+    const summary = finished
+      ? finalSummary ?? "Design applied to canvas."
+      : "I applied what I had, but the design may be incomplete: the model stopped before finishing. Ask again to extend it.";
     const actions = arrangePlan(validatePlan(toolCalls, nodeIds), boxes, nodeIds.size === 0);
     const addCount = actions.filter((c) => c.toolName === "addNode").length;
 
@@ -349,7 +371,11 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       const flow = root.get("flow") as (StorageNode & { toJSON(): unknown }) | undefined;
       const nodes = flow?.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
       const edges = flow?.get("edges") as LiveMapLike<LiveblocksEdge<CanvasEdge>> | undefined;
-      if (flow && nodes && edges && actions.length > 0) {
+      if (!flow || !nodes || !edges) {
+        // Never report success for a design that couldn't be applied.
+        throw new Error("This project's canvas isn't initialised; open it once and try again.");
+      }
+      if (actions.length > 0) {
         saveSnapshot(root, flow);
         for (const call of actions) applyToolCall(call, nodes, edges);
       }
@@ -379,6 +405,17 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
   }
 }
 
+/** Model turns per planning attempt; generation stops early once finalizeDesign is called. */
+const MAX_PLANNING_STEPS = 6;
+
+/**
+ * Tools for the multi-step loop. Each call is only acknowledged: the plan is validated
+ * and applied by runDesignAgent once the model has finished, never mid-generation.
+ */
+const plannerTools = Object.fromEntries(
+  Object.entries(canvasTools).map(([name, t]) => [name, { ...t, execute: async () => ({ ok: true }) }])
+) as unknown as typeof canvasTools;
+
 export const designAgent = task({
   id: "design-agent",
   retry: { maxAttempts: 1 }, // model fallback happens inside withGeminiFallback
@@ -393,9 +430,11 @@ export const designAgent = task({
               maxRetries: GEMINI_MAX_RETRIES,
               system,
               prompt,
-              tools: canvasTools,
+              tools: plannerTools,
               toolChoice: "required",
-              abortSignal: AbortSignal.timeout(30_000),
+              stopWhen: [hasToolCall("finalizeDesign"), stepCountIs(MAX_PLANNING_STEPS)],
+              // Covers several planning turns; a model past this moves the chain on.
+              abortSignal: AbortSignal.timeout(90_000),
             }),
           "design-agent"
         );
