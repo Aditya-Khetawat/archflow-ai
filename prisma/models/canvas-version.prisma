@@ -1,0 +1,28 @@
+enum VersionKind {
+  MANUAL
+  AUTO
+  AI
+  RESTORE
+}
+
+/// A saved copy of a project's canvas (the Liveblocks `flow`: nodes and edges).
+model CanvasVersion {
+  id            String      @id @default(cuid())
+  projectId     String
+  kind          VersionKind
+  /// Manual name, the AI prompt, or "Before restoring …".
+  label         String?
+  /// Clerk user id; null for AI and autosave versions.
+  createdById   String?
+  createdByName String?
+  nodeCount     Int
+  edgeCount     Int
+  /// sha256 of the canonical flow JSON, used to skip unchanged autosaves.
+  contentHash   String
+  data          Json
+  createdAt     DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}

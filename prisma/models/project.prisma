@@ -16,6 +16,7 @@ model Project {
   collaborators ProjectCollaborator[]
   specs         ProjectSpec[]
   taskRuns      TaskRun[]
+  versions      CanvasVersion[]
 
   @@index([ownerId])
   @@index([createdAt])
