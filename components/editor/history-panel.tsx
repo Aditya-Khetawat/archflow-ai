@@ -1,7 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { useMutation } from "@liveblocks/react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useMutation, useSyncStatus } from "@liveblocks/react"
 import { History, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -67,23 +67,35 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [preview, setPreview] = useState<{ id: string; flow: Flow | null } | null>(null)
+  const [listFailed, setListFailed] = useState(false)
+  const [preview, setPreview] = useState<{ id: string; flow: Flow | null; failed: boolean } | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  // The backup taken before a restore is the server's copy of the room, so only
+  // restore once this client's own edits have reached it.
+  const synced = useSyncStatus() === "synchronized"
+  const listRequestRef = useRef(0)
 
   const applyFlow = useMutation(({ storage }, data: SavedFlow) => replaceFlow(storage, data), [])
 
-  const load = useCallback(
-    () =>
-      fetch(`/api/projects/${projectId}/versions`)
-        .then((res) => (res.ok ? (res.json() as Promise<{ versions: VersionItem[] }>) : Promise.reject(res)))
-        .then((body) => setVersions(body.versions))
-        .catch(() => {
-          setVersions((v) => v ?? [])
-          setNotice({ tone: "alert", text: "Couldn't load version history." })
-        }),
-    [projectId]
-  )
+  const load = useCallback(() => {
+    // Only the newest request may update the list; an older response arriving
+    // late (e.g. the on-open load after a save) would hide new versions.
+    const request = ++listRequestRef.current
+    const current = () => request === listRequestRef.current
+    return fetch(`/api/projects/${projectId}/versions`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ versions: VersionItem[] }>) : Promise.reject(res)))
+      .then((body) => {
+        if (!current()) return
+        setVersions(body.versions)
+        setListFailed(false)
+      })
+      .catch(() => {
+        if (!current()) return
+        setVersions((v) => v ?? [])
+        setListFailed(true)
+      })
+  }, [projectId])
 
   useEffect(() => {
     if (isOpen) load()
@@ -92,16 +104,15 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
   function select(versionId: string | null) {
     setSelected(versionId)
     setConfirming(false)
-    setPreview(versionId ? { id: versionId, flow: null } : null)
+    setPreview(versionId ? { id: versionId, flow: null, failed: false } : null)
     if (!versionId) return
+    // Ignore a late response for a row that is no longer selected.
+    const settle = (flow: Flow | null) =>
+      setPreview((p) => (p?.id === versionId ? { id: versionId, flow, failed: flow === null } : p))
     fetch(`/api/projects/${projectId}/versions/${versionId}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { version: { data: Flow } } | null) => {
-        const flow = body?.version.data ?? { nodes: {}, edges: {} }
-        // Ignore a late response for a row that is no longer selected.
-        setPreview((p) => (p?.id === versionId ? { id: versionId, flow } : p))
-      })
-      .catch(() => {})
+      .then((res) => (res.ok ? (res.json() as Promise<{ version: { data: Flow } }>) : Promise.reject(res)))
+      .then((body) => settle(body.version.data))
+      .catch(() => settle(null))
   }
 
   async function save() {
@@ -126,17 +137,20 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
   async function restore(versionId: string) {
     setRestoring(true)
     setNotice(null)
-    const res = await fetch(`/api/projects/${projectId}/versions/${versionId}/restore`, { method: "POST" }).catch(() => null)
-    if (!res?.ok) {
+    const failed = (text = "Couldn't restore this version.") => {
       setRestoring(false)
-      setNotice({ tone: "alert", text: res ? await errorMessage(res, "Couldn't restore this version.") : "Couldn't restore this version." })
-      return
+      setNotice({ tone: "alert", text })
     }
-    const { data } = (await res.json()) as { data: SavedFlow }
-    applyFlow(data)
+    const res = await fetch(`/api/projects/${projectId}/versions/${versionId}/restore`, { method: "POST" }).catch(() => null)
+    if (!res?.ok) return failed(res ? await errorMessage(res, "Couldn't restore this version.") : undefined)
+
+    const body = (await res.json().catch(() => null)) as { data?: SavedFlow } | null
+    if (!body?.data) return failed()
+    if (!applyFlow(body.data)) return failed("The canvas isn't ready yet. Reload the page and try again.")
+
     setRestoring(false)
     select(null)
-    setNotice({ tone: "status", text: "Version restored. Press Ctrl+Z to undo" })
+    setNotice({ tone: "status", text: "Version restored. Undo with Ctrl+Z (⌘Z on Mac)" })
     onRestored()
     await load()
   }
@@ -204,6 +218,11 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
 
       <ScrollArea className="mt-3 min-h-0 flex-1">
         <div className="px-4 pb-4">
+          {listFailed ? (
+            <p role="alert" className="mb-2 rounded-lg border border-state-error/30 bg-state-error/10 px-3 py-2 text-xs text-state-error">
+              {"Couldn't load version history."}
+            </p>
+          ) : null}
           {versions === null ? (
             <div className="flex justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-text-muted" aria-label="Loading versions" />
@@ -240,7 +259,11 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
                         {isSelected ? (
                           <div className="px-3 pb-3">
                             <div className="overflow-hidden rounded-lg border border-border-subtle bg-bg-base">
-                              {preview?.id === v.id && preview.flow ? (
+                              {preview?.id === v.id && preview.failed ? (
+                                <p role="alert" className="py-6 text-center text-xs text-state-error">
+                                  {"Couldn't load this version."}
+                                </p>
+                              ) : preview?.id === v.id && preview.flow ? (
                                 Object.keys(preview.flow.nodes).length > 0 ? (
                                   <FlowPreview
                                     nodes={Object.values(preview.flow.nodes)}
@@ -256,13 +279,18 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
                                 </div>
                               )}
                             </div>
-                            {confirming ? (
+                            {preview?.id === v.id && preview.failed ? null : confirming ? (
                               <div className="mt-2 flex items-center gap-2">
                                 <p className="flex-1 text-xs text-text-secondary">Replace the canvas?</p>
                                 <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={restoring}>
                                   Cancel
                                 </Button>
-                                <Button size="sm" onClick={() => void restore(v.id)} disabled={restoring}>
+                                <Button
+                                  size="sm"
+                                  onClick={() => void restore(v.id)}
+                                  disabled={restoring || !synced}
+                                  title={synced ? undefined : "Waiting for your changes to sync"}
+                                >
                                   {restoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
                                   Restore
                                 </Button>
