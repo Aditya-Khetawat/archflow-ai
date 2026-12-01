@@ -16,6 +16,8 @@ interface EditorNavbarProps {
   onToggleHistory?: () => void
   /** Rendered before the workspace actions, e.g. the sync indicator. */
   status?: React.ReactNode
+  /** Export menu, rendered before Templates. */
+  exportMenu?: React.ReactNode
 }
 
 export function EditorNavbar({
@@ -29,6 +31,7 @@ export function EditorNavbar({
   isHistoryOpen = false,
   onToggleHistory,
   status,
+  exportMenu,
 }: EditorNavbarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-default bg-bg-surface px-3">
@@ -54,6 +57,7 @@ export function EditorNavbar({
         {onToggleAiSidebar ? (
           <>
             {status}
+            {exportMenu}
             {onOpenTemplates ? (
               <Button
                 variant="outline"

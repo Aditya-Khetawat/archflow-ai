@@ -1,5 +1,6 @@
 "use client"
 
+import { ExportMenu } from "@/components/editor/export-menu"
 import Link from "next/link"
 import { LiveblocksProvider, RoomProvider, useStorage } from "@liveblocks/react"
 import { LiveMap, LiveObject } from "@liveblocks/client"
@@ -47,6 +48,9 @@ export function DemoClient({ roomId, projectName }: DemoClientProps) {
               </span>
             </div>
             <nav className="flex shrink-0 items-center gap-2">
+              <div className="hidden sm:block">
+                <ExportMenu projectName={projectName} />
+              </div>
               <Link href="/sign-in" className="hidden rounded-lg px-3 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary sm:block">
                 Sign in
               </Link>

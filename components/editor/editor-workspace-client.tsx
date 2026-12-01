@@ -10,6 +10,7 @@ import { StarterTemplatesModal } from "@/components/editor/starter-templates-mod
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { HistoryPanel } from "@/components/editor/history-panel"
+import { ExportMenu } from "@/components/editor/export-menu"
 import { CanvasRoom } from "@/components/editor/canvas/canvas-room"
 import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
@@ -76,6 +77,7 @@ export function EditorWorkspaceClient({
             onOpenShareDialog={() => setShareDialogOpen(true)}
             onOpenTemplates={() => setTemplatesOpen(true)}
             status={<SyncStatus />}
+            exportMenu={<ExportMenu projectName={currentProject.name} />}
           />
 
           <main className="relative min-h-0 flex-1 overflow-hidden">

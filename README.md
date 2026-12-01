@@ -18,6 +18,7 @@ Describe a system in plain English. An AI agent plans the change as structured t
 - **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
 - **Team chat and sharing:** a shared chat per project; invite collaborators by email, and only owners can manage access.
 - **Starter templates:** microservices, event-driven, CI/CD.
+- **Export and import:** download a diagram as PNG, editable vector SVG or Mermaid (or copy the Mermaid), and paste a Mermaid flowchart to rebuild it on the canvas with automatic layout.
 
 ## Tech stack
 

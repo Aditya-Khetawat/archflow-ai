@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Download } from "lucide-react"
 import { CANVAS_TEMPLATES, type CanvasTemplate } from "@/components/editor/starter-templates"
 import { FlowPreview } from "@/components/editor/flow-preview"
+import { MermaidImport } from "@/components/editor/mermaid-import"
 
 interface StarterTemplatesModalProps {
   open: boolean
@@ -30,7 +31,7 @@ export function StarterTemplatesModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[min(1520px,95vw)]! gap-0 p-0">
+      <DialogContent className="max-h-[92dvh] max-w-[min(1520px,95vw)]! grid-rows-[auto_minmax(0,1fr)] gap-0 p-0">
         <DialogHeader className="border-b border-border-default px-10 py-7">
           <DialogTitle className="text-xl">Import Template</DialogTitle>
           <DialogDescription>
@@ -74,6 +75,7 @@ export function StarterTemplatesModal({
               </div>
             ))}
           </div>
+          <MermaidImport onImport={handleImport} />
         </div>
       </DialogContent>
     </Dialog>
