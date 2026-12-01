@@ -31,6 +31,8 @@ declare global {
       // Pre-AI canvas states for "Undo AI change" (see lib/canvas-snapshots.ts).
       // Optional: rooms created before this feature don't have it until the first AI run.
       snapshots?: LiveMap<string, { createdAt: number; flow: string }>;
+      // An AI change awaiting Apply/Discard (see lib/ai-proposal.ts). Plain JSON.
+      proposal?: { id: string; createdAt: number; prompt: string; summary: string; actions: string };
     };
 
     UserMeta: {

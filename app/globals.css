@@ -118,3 +118,32 @@
   --sidebar-border: #2a2a30;
   --sidebar-ring: #00c8d4;
 }
+
+/* Pending AI proposal (components/editor/canvas/canvas-editor.tsx) */
+.react-flow__node.ai-add,
+.react-flow__node.ai-change,
+.react-flow__node.ai-remove {
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+.react-flow__node.ai-add {
+  outline: 2px dashed #62c073;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.react-flow__node.ai-change {
+  outline: 2px solid #ff990a;
+}
+.react-flow__node.ai-remove {
+  outline: 2px dashed #ff6166;
+  opacity: 0.4;
+}
+.react-flow__edge.ai-add .react-flow__edge-path {
+  stroke: #62c073 !important;
+  stroke-dasharray: 6 4;
+}
+.react-flow__edge.ai-remove .react-flow__edge-path {
+  stroke: #ff6166 !important;
+  stroke-dasharray: 6 4;
+  opacity: 0.5;
+}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 import { useMyPresence, useRoom, useStorage } from "@liveblocks/react"
 import {
   ReactFlow,
@@ -29,6 +29,9 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { CanvasReadOnlyContext } from "@/components/editor/canvas/read-only-context"
 import { useVersionCheckpoints } from "@/hooks/useVersionCheckpoints"
+import { planDiff } from "@/lib/ai-proposal"
+import type { PlanAction } from "@/lib/ai-plan"
+import type { NodeChange, EdgeChange } from "@xyflow/react"
 
 const nodeTypes = { canvasNode: CanvasNodeComponent }
 const edgeTypes = { canvasEdge: CanvasEdgeComponent }
@@ -91,8 +94,9 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
   // The agent saves a snapshot in the same atomic storage write as its canvas changes,
   // so a new latest snapshot means the new nodes have arrived too. (Fitting on the
   // "complete" broadcast raced with storage sync: it could arrive before the nodes.)
+  // A new pending proposal re-frames too, so its ghost changes are in view.
   const latestSnapshotAt = useStorage((root) =>
-    Math.max(0, ...Object.values(root.snapshots ?? {}).map((s) => s.createdAt))
+    Math.max(root.proposal?.createdAt ?? 0, ...Object.values(root.snapshots ?? {}).map((s) => s.createdAt))
   )
   const seenSnapshotAtRef = useRef(latestSnapshotAt)
   useEffect(() => {
@@ -110,6 +114,67 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
   }, [fitRequest, fitToVisibleArea])
 
   useVersionCheckpoints(projectId, !readOnly)
+
+  // A pending AI proposal is drawn as display-only "ghost" changes on top of the real
+  // canvas: added (green), changed (amber, with the proposed label) and removed (red).
+  const proposal = useStorage((root) => root.proposal ?? null)
+  const storedFlow = useStorage((root) => root.flow)
+  const diff = useMemo(() => {
+    if (!proposal || !storedFlow) return null
+    try {
+      return planDiff(JSON.parse(proposal.actions) as PlanAction[], {
+        nodes: storedFlow.nodes as Record<string, unknown>,
+        edges: storedFlow.edges as Record<string, unknown>,
+      })
+    } catch {
+      return null
+    }
+  }, [proposal, storedFlow])
+
+  const ghostIds = useMemo(
+    () => new Set([...(diff?.addedNodes ?? []).map((n) => n.id), ...(diff?.addedEdges ?? []).map((e) => e.id)]),
+    [diff]
+  )
+  const displayNodes = useMemo(() => {
+    if (!diff) return nodes
+    const removed = new Set(diff.removedNodeIds)
+    const changed = new Map(diff.changedNodes.map((n) => [n.id, n]))
+    const shown = nodes.map((n) =>
+      removed.has(n.id)
+        ? { ...n, className: "ai-remove" }
+        : changed.has(n.id)
+          ? { ...n, data: { ...n.data, ...changed.get(n.id)!.data }, className: "ai-change" }
+          : n
+    )
+    const added = diff.addedNodes.map((n) => ({
+      ...n,
+      className: "ai-add",
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      deletable: false,
+    }))
+    return [...shown, ...added] as CanvasNode[]
+  }, [nodes, diff])
+  const displayEdges = useMemo(() => {
+    if (!diff) return edges
+    const removed = new Set(diff.removedEdgeIds)
+    const shown = edges.map((e) => (removed.has(e.id) ? { ...e, className: "ai-remove" } : e))
+    const added = diff.addedEdges.map((e) => ({ ...e, className: "ai-add", selectable: false, deletable: false }))
+    return [...shown, ...added] as CanvasEdge[]
+  }, [edges, diff])
+
+  // Ghosts never reach storage, even when React Flow measures them.
+  const onDisplayNodesChange = useCallback(
+    (changes: NodeChange<CanvasNode>[]) =>
+      onNodesChange(changes.filter((c) => !("id" in c) || !ghostIds.has(c.id))),
+    [onNodesChange, ghostIds]
+  )
+  const onDisplayEdgesChange = useCallback(
+    (changes: EdgeChange<CanvasEdge>[]) =>
+      onEdgesChange(changes.filter((c) => !("id" in c) || !ghostIds.has(c.id))),
+    [onEdgesChange, ghostIds]
+  )
 
   const { screenToFlowPosition, zoomIn, zoomOut } = reactFlow
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -286,12 +351,12 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
       onMouseLeave={onMouseLeave}
     >
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={displayNodes}
+        edges={displayEdges}
         // Read-only tokens can't write storage, and React Flow emits changes even when it
         // only measures nodes, so nothing is forwarded in read-only mode.
-        onNodesChange={readOnly ? undefined : onNodesChange}
-        onEdgesChange={readOnly ? undefined : onEdgesChange}
+        onNodesChange={readOnly ? undefined : onDisplayNodesChange}
+        onEdgesChange={readOnly ? undefined : onDisplayEdgesChange}
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}

@@ -8,11 +8,12 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { restoreLatestSnapshot } from "@/lib/canvas-snapshots"
 import { MessageInput } from "@/components/editor/ai/message-input"
 import { RunTracker, startRun, type ActiveRun } from "@/components/editor/ai/run-tracker"
+import { ProposalCard } from "@/components/editor/ai/proposal-card"
 
 const STARTER_PROMPTS = ["Design an e-commerce backend", "Create a chat app architecture", "Build a CI/CD pipeline"]
 const RUN_TIMEOUT_MS = 120_000
 
-export function ArchitectPanel({ roomId }: { roomId: string }) {
+export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectId: string }) {
   const viewOnly = useViewOnly()
   const [input, setInput] = useState("")
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
@@ -150,6 +151,8 @@ export function ArchitectPanel({ roomId }: { roomId: string }) {
           {notice}
         </p>
       )}
+
+      <ProposalCard projectId={projectId} />
 
       {viewOnly ? <ViewOnlyNote /> : null}
 

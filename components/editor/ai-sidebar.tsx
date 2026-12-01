@@ -60,7 +60,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
         </TabsList>
 
         <TabsContent value="architect" className="min-h-0 flex-1 overflow-hidden">
-          <ArchitectPanel roomId={roomId} />
+          <ArchitectPanel roomId={roomId} projectId={projectId} />
         </TabsContent>
         <TabsContent value="chat" className="min-h-0 flex-1 overflow-hidden">
           <ChatPanel />
