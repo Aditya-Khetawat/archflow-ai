@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef } from "react"
-import { useEventListener, useMyPresence, useRoom } from "@liveblocks/react"
+import { useMyPresence, useRoom, useStorage } from "@liveblocks/react"
 import {
   ReactFlow,
   Background,
@@ -79,10 +79,21 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
     [reactFlow, insetLeft, insetRight]
   )
 
-  // Re-frame the diagram for everyone in the room when an AI change lands.
-  useEventListener(({ event }) => {
-    if (event.type === "ai-status" && event.status === "complete") setTimeout(() => fitToVisibleArea(400), 150)
-  })
+  // Re-frame the diagram for everyone in the room when an AI change lands (or is undone).
+  // The agent saves a snapshot in the same atomic storage write as its canvas changes,
+  // so a new latest snapshot means the new nodes have arrived too. (Fitting on the
+  // "complete" broadcast raced with storage sync: it could arrive before the nodes.)
+  const latestSnapshotAt = useStorage((root) =>
+    Math.max(0, ...Object.values(root.snapshots ?? {}).map((s) => s.createdAt))
+  )
+  const seenSnapshotAtRef = useRef(latestSnapshotAt)
+  useEffect(() => {
+    if (latestSnapshotAt === seenSnapshotAtRef.current) return
+    seenSnapshotAtRef.current = latestSnapshotAt
+    // Give React Flow a moment to measure the new nodes before fitting.
+    const timer = setTimeout(() => fitToVisibleArea(400), 120)
+    return () => clearTimeout(timer)
+  }, [latestSnapshotAt, fitToVisibleArea])
   const { screenToFlowPosition, zoomIn, zoomOut } = reactFlow
   const wrapperRef = useRef<HTMLDivElement>(null)
 
