@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { LiveMap, LiveObject, type Lson, type LsonObject } from "@liveblocks/client"
-import { restoreLatestSnapshot, saveSnapshot } from "./canvas-snapshots"
+import { replaceFlow, restoreLatestSnapshot, saveSnapshot } from "./canvas-snapshots"
 
 function node(id: string) {
   return new LiveObject({ id, type: "canvasNode", position: { x: 0, y: 0 }, data: new LiveObject({ label: id }) })
@@ -45,5 +45,26 @@ describe("restoreLatestSnapshot", () => {
     const restored = flow.get("nodes").get("a")!
     restored.get("data").set("label", "renamed")
     expect(restored.get("data").get("label")).toBe("renamed")
+  })
+})
+
+describe("replaceFlow", () => {
+  it("replaces the canvas with a saved one, keeping every stored field", () => {
+    const root = makeRoot(["a", "b"])
+    const saved = {
+      nodes: { z: { id: "z", type: "canvasNode", position: { x: 5, y: 6 }, data: { label: "Z" }, extra: 1 } },
+      edges: { e1: { id: "e1", source: "z", target: "z" } },
+    }
+
+    expect(replaceFlow(root, saved)).toBe(true)
+
+    expect(ids(root)).toEqual(["z"])
+    const flow = root.get("flow") as LiveObject<{ nodes: LiveMap<string, Lson>; edges: LiveMap<string, Lson> }>
+    expect([...flow.get("edges").keys()]).toEqual(["e1"])
+    expect((flow.toJSON() as { nodes: Record<string, unknown> }).nodes.z).toEqual(saved.nodes.z)
+  })
+
+  it("returns false when the room has no canvas", () => {
+    expect(replaceFlow(new LiveObject<LsonObject>({}), { nodes: {}, edges: {} })).toBe(false)
   })
 })

@@ -53,25 +53,34 @@ export function saveSnapshot(root: StorageNode, flow: { toJSON(): unknown }) {
   }
 }
 
-/** Replaces the canvas with the newest snapshot and removes that snapshot. Returns false if none exist. */
-export function restoreLatestSnapshot(root: StorageNode): boolean {
-  const snapshots = root.get("snapshots") as LiveMap<string, CanvasSnapshot> | undefined
+export type SavedFlow = {
+  nodes?: Record<string, JsonObject>
+  edges?: Record<string, JsonObject>
+}
+
+/**
+ * Replaces the room's canvas with a saved one (one storage batch when called from a
+ * mutation, so one undo step). Returns false if the room has no canvas.
+ */
+export function replaceFlow(root: StorageNode, saved: SavedFlow): boolean {
   const flow = root.get("flow") as StorageNode | undefined
-  if (!snapshots || snapshots.size === 0 || !flow) return false
-
-  const [latestKey, latest] = [...snapshots.entries()].sort((a, b) => b[1].createdAt - a[1].createdAt)[0]
-  const saved = JSON.parse(latest.flow) as {
-    nodes?: Record<string, JsonObject>
-    edges?: Record<string, JsonObject>
-  }
-
+  if (!flow) return false
   const nodes = flow.get("nodes") as MapLike
   const edges = flow.get("edges") as MapLike
   for (const key of [...edges.keys()]) edges.delete(key)
   for (const key of [...nodes.keys()]) nodes.delete(key)
   for (const [id, n] of Object.entries(saved.nodes ?? {})) nodes.set(id, LiveObject.from(n, NODE_SYNC_CONFIG))
   for (const [id, e] of Object.entries(saved.edges ?? {})) edges.set(id, LiveObject.from(e, EDGE_SYNC_CONFIG))
+  return true
+}
 
+/** Replaces the canvas with the newest snapshot and removes that snapshot. Returns false if none exist. */
+export function restoreLatestSnapshot(root: StorageNode): boolean {
+  const snapshots = root.get("snapshots") as LiveMap<string, CanvasSnapshot> | undefined
+  if (!snapshots || snapshots.size === 0) return false
+
+  const [latestKey, latest] = [...snapshots.entries()].sort((a, b) => b[1].createdAt - a[1].createdAt)[0]
+  if (!replaceFlow(root, JSON.parse(latest.flow) as SavedFlow)) return false
   snapshots.delete(latestKey)
   return true
 }
