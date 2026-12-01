@@ -22,7 +22,7 @@ export function SyncStatus() {
       className={`flex items-center gap-1.5 px-2 text-xs ${offline ? "text-state-warning" : "text-text-muted"}`}
     >
       <Icon className={`h-3.5 w-3.5 ${sync === "synchronizing" && !offline ? "animate-spin" : ""}`} aria-hidden="true" />
-      {label}
+      <span className="sr-only sm:not-sr-only">{label}</span>
     </span>
   )
 }

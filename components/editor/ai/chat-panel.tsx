@@ -57,8 +57,8 @@ export function ChatPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <ScrollArea className="flex-1" ref={scrollRef}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ScrollArea className="min-h-0 flex-1" ref={scrollRef}>
         <div className="px-4 pb-2 pt-3">
           {!messages || messages.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-8 text-center">

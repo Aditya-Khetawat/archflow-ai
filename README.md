@@ -18,6 +18,7 @@ Describe a system in plain English. An AI agent plans the change as structured t
 - **Spec generation:** a Markdown spec built from the canvas plus the design conversation, stored per project with preview and download.
 - **Team chat and sharing:** a shared chat per project; invite collaborators by email as editors or viewers. Viewers get a read-only canvas (enforced by Liveblocks, not just the UI) and can export but not edit, chat, run the AI or restore versions. Only owners manage access.
 - **Starter templates:** microservices, event-driven, CI/CD.
+- **Works on phones:** the AI workspace and version history open as bottom sheets, and the toolbar collapses to icons.
 - **Export and import:** download a diagram as PNG, editable vector SVG or Mermaid (or copy the Mermaid), and paste a Mermaid flowchart to rebuild it on the canvas with automatic layout.
 
 ## Tech stack

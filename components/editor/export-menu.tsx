@@ -65,7 +65,7 @@ export function ExportMenu({ projectName }: { projectName: string }) {
         aria-label="Export"
       >
         {copied ? <Check className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-        {copied ? "Copied" : failed ? "Export failed" : "Export"}
+        <span className="hidden sm:inline">{copied ? "Copied" : failed ? "Export failed" : "Export"}</span>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="end" className="z-50">

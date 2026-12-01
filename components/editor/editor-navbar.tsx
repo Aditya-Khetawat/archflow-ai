@@ -48,12 +48,12 @@ export function EditorNavbar({
         {projectName ? (
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-text-primary">{projectName}</p>
-            <p className="text-xs text-text-faint">Workspace</p>
+            <p className="hidden text-xs text-text-faint sm:block">Workspace</p>
           </div>
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {onToggleAiSidebar ? (
           <>
             {status}
@@ -63,10 +63,11 @@ export function EditorNavbar({
                 variant="outline"
                 size="sm"
                 className="gap-2"
+                aria-label="Templates"
                 onClick={onOpenTemplates}
               >
                 <LayoutTemplate className="h-4 w-4" />
-                Templates
+                <span className="hidden sm:inline">Templates</span>
               </Button>
             ) : null}
             {onToggleHistory ? (
@@ -74,11 +75,12 @@ export function EditorNavbar({
                 variant={isHistoryOpen ? "default" : "outline"}
                 size="sm"
                 className="gap-2"
+                aria-label="History"
                 aria-pressed={isHistoryOpen}
                 onClick={onToggleHistory}
               >
                 <History className="h-4 w-4" />
-                History
+                <span className="hidden sm:inline">History</span>
               </Button>
             ) : null}
             {onOpenShareDialog ? (
@@ -86,20 +88,23 @@ export function EditorNavbar({
                 variant="outline"
                 size="sm"
                 className="gap-2"
+                aria-label="Share"
                 onClick={onOpenShareDialog}
               >
                 <Share2 className="h-4 w-4" />
-                Share
+                <span className="hidden sm:inline">Share</span>
               </Button>
             ) : null}
             <Button
               variant={isAiSidebarOpen ? "default" : "outline"}
               size="sm"
               className="gap-2"
+              aria-label="AI"
+              aria-pressed={isAiSidebarOpen}
               onClick={onToggleAiSidebar}
             >
               <Sparkles className="h-4 w-4" />
-              AI
+              <span className="hidden sm:inline">AI</span>
             </Button>
           </>
         ) : null}

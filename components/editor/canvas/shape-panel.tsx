@@ -131,7 +131,7 @@ export function ShapePanel() {
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center md:bottom-4">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border-default bg-bg-surface/95 px-3 py-2 shadow-xl backdrop-blur-xl">
           {NODE_SHAPES.map((shape) => {
             const Icon = SHAPE_ICONS[shape]

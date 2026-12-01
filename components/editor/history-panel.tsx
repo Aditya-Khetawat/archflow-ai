@@ -161,11 +161,12 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
     <aside
       aria-label="Version history"
       className={cn(
-        "fixed inset-y-3 right-3 top-15 z-40 hidden w-84 flex-col overflow-hidden rounded-3xl border border-border-subtle bg-bg-surface/95 backdrop-blur-xl transition-transform duration-200 md:flex",
-        isOpen ? "translate-x-0" : "pointer-events-none translate-x-[calc(100%+1rem)]"
+        "fixed z-40 flex flex-col overflow-hidden rounded-3xl border border-border-subtle bg-bg-surface/95 backdrop-blur-xl transition-transform duration-200 inset-x-2 bottom-14 h-[70dvh] md:inset-x-auto md:inset-y-3 md:bottom-14 md:right-3 md:top-15 md:h-auto md:w-84",
+        isOpen ? "translate-x-0 translate-y-0" : "pointer-events-none translate-y-[calc(100%+5rem)] md:translate-y-0 md:translate-x-[calc(100%+1rem)]"
       )}
       inert={!isOpen}
     >
+      <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-default md:hidden" />
       <div className="flex shrink-0 items-center gap-3 border-b border-border-default px-5 py-4">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-bg-subtle">
           <History className="h-4 w-4 text-text-secondary" />

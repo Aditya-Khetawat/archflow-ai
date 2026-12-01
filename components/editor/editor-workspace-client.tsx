@@ -16,6 +16,7 @@ import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { ViewOnlyContext } from "@/components/editor/view-only"
+import { useIsMobile } from "@/hooks/use-is-mobile"
 import type { ProjectRole } from "@/lib/project-access"
 
 interface EditorWorkspaceClientProps {
@@ -34,8 +35,13 @@ export function EditorWorkspaceClient({
   role,
 }: EditorWorkspaceClientProps) {
   const viewOnly = role === "viewer"
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [aiSidebarOpen, setAiSidebarOpen] = useState(true)
+  const isMobile = useIsMobile()
+  // Until someone toggles them, the projects and AI panels start open on desktop and
+  // closed on phones, where they would cover the canvas.
+  const [sidebarChoice, setSidebarOpen] = useState<boolean | null>(null)
+  const [aiChoice, setAiSidebarOpen] = useState<boolean | null>(null)
+  const sidebarOpen = sidebarChoice ?? !isMobile
+  const aiSidebarOpen = aiChoice ?? !isMobile
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -68,11 +74,11 @@ export function EditorWorkspaceClient({
         <div className="flex h-screen flex-col bg-bg-base">
           <EditorNavbar
             isOpen={sidebarOpen}
-            onToggle={() => setSidebarOpen((prev) => !prev)}
+            onToggle={() => setSidebarOpen(!sidebarOpen)}
             projectName={currentProject.name}
             isAiSidebarOpen={aiSidebarOpen}
             onToggleAiSidebar={() => {
-              setAiSidebarOpen((prev) => !prev)
+              setAiSidebarOpen(!aiSidebarOpen)
               setHistoryOpen(false)
             }}
             isHistoryOpen={historyOpen}
@@ -98,7 +104,7 @@ export function EditorWorkspaceClient({
               projectId={currentProject.id}
               pendingTemplate={pendingTemplate}
               onTemplateImported={() => setPendingTemplate(null)}
-              insets={{ left: sidebarOpen ? 300 : 0, right: aiSidebarOpen || historyOpen ? 348 : 0 }}
+              insets={{ left: !isMobile && sidebarOpen ? 300 : 0, right: !isMobile && (aiSidebarOpen || historyOpen) ? 348 : 0 }}
               fitRequest={fitRequest}
               readOnly={viewOnly}
             />

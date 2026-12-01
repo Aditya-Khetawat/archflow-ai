@@ -39,6 +39,17 @@ test.describe("workspace", () => {
     await expect.poll(() => nodeLabels(page)).toEqual(MICROSERVICES)
   })
 
+  test("nothing covers the AI panel's Send button", async ({ page }) => {
+    await openProject(page, projectId)
+    const ai = page.getByRole("complementary", { name: "AI workspace" })
+    await expect(ai).toBeInViewport()
+    const send = ai.getByRole("button", { name: "Send" })
+    const sendBox = (await send.boundingBox())!
+    // Whatever is on top at the button's centre must belong to the AI panel, not an overlay like the Liveblocks badge.
+    const inPanel = await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("[aria-label=\"AI workspace\"]")), [sendBox.x + sendBox.width / 2, sendBox.y + sendBox.height / 2])
+    expect(inPanel).toBe(true)
+  })
+
   test("team chat survives a canvas undo", async ({ page }) => {
     await openProject(page, projectId)
     await importTemplate(page, "Microservices")

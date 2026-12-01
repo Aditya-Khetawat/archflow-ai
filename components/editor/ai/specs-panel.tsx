@@ -98,7 +98,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
   const downloadHref = (specId: string) => `/api/projects/${projectId}/specs/${specId}/download`
 
   return (
-    <div className="flex h-full flex-col gap-3 p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       {activeRun && <RunTracker run={activeRun} onFinished={onFinished} />}
 
       {viewOnly ? <ViewOnlyNote className="" /> : <Button onClick={generate} disabled={generating} className="w-full rounded-xl bg-accent-ai text-white hover:bg-accent-ai/80 disabled:opacity-60">
@@ -126,7 +126,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
           <p className="text-xs text-text-muted">No specs yet. Generate one from the current canvas.</p>
         </div>
       ) : (
-        <ScrollArea className="flex-1">
+        <ScrollArea className="min-h-0 flex-1">
           <ul className="flex flex-col gap-2 pr-1">
             {specs.map((spec) => (
               <li key={spec.id} className="flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2.5 transition-colors hover:border-border-default">

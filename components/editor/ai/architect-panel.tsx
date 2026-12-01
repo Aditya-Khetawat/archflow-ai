@@ -93,10 +93,10 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {activeRun && <RunTracker run={activeRun} onFinished={finish} />}
 
-      <ScrollArea className="flex-1" ref={scrollRef}>
+      <ScrollArea className="min-h-0 flex-1" ref={scrollRef}>
         <div className="px-4 pb-2 pt-3">
           {!messages || messages.length === 0 ? (
             <div className="flex flex-col items-center gap-5 py-8 text-center">
