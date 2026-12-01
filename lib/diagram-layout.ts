@@ -32,13 +32,16 @@ export function pickHandles(source: Box, target: Box): { sourceHandle: Side; tar
   return dy >= 0 ? { sourceHandle: "bottom", targetHandle: "top" } : { sourceHandle: "top", targetHandle: "bottom" }
 }
 
-/** Left-to-right layered layout (dagre). Returns top-left positions keyed by node id. */
+export type LayoutDirection = "LR" | "RL" | "TB" | "BT"
+
+/** Layered layout (dagre), left to right by default. Returns top-left positions keyed by node id. */
 export function layoutGraph(
   nodes: { id: string; width: number; height: number }[],
-  edges: { source: string; target: string }[]
+  edges: { source: string; target: string }[],
+  direction: LayoutDirection = "LR"
 ): Map<string, { x: number; y: number }> {
   const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: "LR", nodesep: 70, ranksep: 110, marginx: 40, marginy: 40 })
+  g.setGraph({ rankdir: direction, nodesep: 70, ranksep: 110, marginx: 40, marginy: 40 })
   g.setDefaultEdgeLabel(() => ({}))
   for (const n of nodes) g.setNode(n.id, { width: n.width, height: n.height })
   for (const e of edges) if (g.hasNode(e.source) && g.hasNode(e.target)) g.setEdge(e.source, e.target)
