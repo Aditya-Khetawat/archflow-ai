@@ -45,14 +45,19 @@ export async function POST(request: Request) {
   await confirmAiRun(reservation.reservationId, runId)
 
   // Shared conversation: everyone in the room sees the prompt; the agent posts the reply.
-  const me = await roomParticipant(identity.userId, project.id)
-  await appendRoomMessage(project.id, "architect", {
-    sender: me.name,
-    senderId: me.id,
-    role: "user",
-    content: prompt,
-    createdAt: Date.now(),
-  })
+  // The run has started; failing to record the prompt must not turn that into an error.
+  try {
+    const me = await roomParticipant(identity.userId, project.id)
+    await appendRoomMessage(project.id, "architect", {
+      sender: me.name,
+      senderId: me.id,
+      role: "user",
+      content: prompt,
+      createdAt: Date.now(),
+    })
+  } catch (err) {
+    logger.warn("ai.design.prompt_record_failed", { projectId: project.id, err })
+  }
 
   return Response.json({ runId }, { status: 201 })
 }

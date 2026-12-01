@@ -2,6 +2,8 @@ import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { apiError, parseBody } from "@/lib/api"
+import { logger } from "@/lib/logger"
+import { createProjectRoom } from "@/lib/room-storage"
 
 const createSchema = z.object({
   name: z.string().trim().max(100, "Name must be 100 characters or fewer").optional(),
@@ -31,6 +33,12 @@ export async function POST(request: Request) {
   const project = await prisma.project.create({
     data: { ownerId: userId, name: body.data.name || "Untitled Project" },
   })
+
+  // Create the private room with its full storage now, so server-side writes (an AI run)
+  // work before anyone opens the canvas. If this fails, the first visitor creates the room.
+  await createProjectRoom(project.id).catch((err) =>
+    logger.warn("project.room_create_failed", { projectId: project.id, err })
+  )
 
   return Response.json({ project }, { status: 201 })
 }

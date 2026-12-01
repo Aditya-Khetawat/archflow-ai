@@ -123,4 +123,11 @@ describe("POST /api/ai/design", () => {
     await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
     expect(mocks.appendMessage).not.toHaveBeenCalled()
   })
+
+  it("still returns the started run if recording the prompt fails", async () => {
+    mocks.appendMessage.mockRejectedValue(new Error("Room not found"))
+    const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "room-1" }))
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ runId: "run_123" })
+  })
 })
