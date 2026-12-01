@@ -1,9 +1,6 @@
 "use client"
 
-/** A safe file name from a project name ("My API v2" → "my-api-v2"). */
-export function fileSlug(name: string) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "diagram"
-}
+export { fileSlug } from "./slug"
 
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => OWNER,
-  userHasProjectAccess: async () => mocks.hasAccess.current,
+  getAccessibleProject: async () => (mocks.hasAccess.current ? { id: "p1", name: "URL Shortener", role: "owner" } : null),
 }))
 vi.mock("@/lib/prisma", () => ({ prisma: { projectSpec: { findFirst: mocks.findFirst } } }))
 vi.mock("@vercel/blob", () => ({ get: mocks.blobGet }))
@@ -47,7 +47,7 @@ describe("GET spec content", () => {
     expect(mocks.findFirst).not.toHaveBeenCalled()
   })
 
-  it("downloads with a readable, dated filename", async () => {
+  it("downloads with a readable filename naming the project and date", async () => {
     mocks.findFirst.mockResolvedValue({
       id: "s1",
       content: "# Spec",
@@ -55,7 +55,7 @@ describe("GET spec content", () => {
       createdAt: new Date("2026-11-28T14:05:00Z"),
     })
     const res = await DOWNLOAD(req(), ctx)
-    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="spec-2026-11-28-1405.md"')
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="url-shortener-spec-2026-11-28-1405.md"')
     expect(await res.text()).toBe("# Spec")
   })
 })

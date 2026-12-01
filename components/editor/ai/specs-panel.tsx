@@ -16,6 +16,7 @@ const SpecMarkdown = dynamic(() => import("@/components/editor/ai/spec-markdown"
 interface SpecItem {
   id: string
   createdAt: string
+  title?: string
 }
 
 const RUN_TIMEOUT_MS = 300_000
@@ -135,14 +136,14 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
                     <FileText className="h-3.5 w-3.5 text-text-muted" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-medium text-text-primary">Technical spec</span>
+                    <span className="block truncate text-xs font-medium text-text-primary">{spec.title ?? "Technical spec"}</span>
                     <span className="block text-[10px] text-text-faint">{formatSpecDate(spec.createdAt)}</span>
                   </span>
                 </button>
                 <a
                   href={downloadHref(spec.id)}
                   download
-                  aria-label={`Download spec from ${formatSpecDate(spec.createdAt)}`}
+                  aria-label={`Download ${spec.title ?? "spec"} from ${formatSpecDate(spec.createdAt)}`}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-bg-subtle hover:text-text-primary"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -157,7 +158,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
         <DialogContent showCloseButton className="w-[80vw] max-w-[80vw] border-border-default bg-bg-surface">
           <DialogHeader>
             <DialogTitle className="pr-6 text-sm font-medium text-text-primary">
-              {preview ? `Technical spec, ${formatSpecDate(preview.spec.createdAt)}` : "Technical spec"}
+              {preview ? `${preview.spec.title ?? "Technical spec"}, ${formatSpecDate(preview.spec.createdAt)}` : "Technical spec"}
             </DialogTitle>
           </DialogHeader>
           <ScrollArea className="max-h-[calc(85vh-8rem)] rounded-xl border border-border-subtle bg-bg-elevated">
