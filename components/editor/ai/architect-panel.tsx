@@ -9,6 +9,7 @@ import { restoreLatestSnapshot } from "@/lib/canvas-snapshots"
 import { MessageInput } from "@/components/editor/ai/message-input"
 import { RunTracker, startRun, type ActiveRun } from "@/components/editor/ai/run-tracker"
 import { ProposalCard } from "@/components/editor/ai/proposal-card"
+import { SLOW_RUN_NOTICE, slowRunNoticeVisible } from "@/components/editor/ai/slow-run"
 
 const STARTER_PROMPTS = ["Design an e-commerce backend", "Create a chat app architecture", "Build a CI/CD pipeline"]
 const RUN_TIMEOUT_MS = 120_000
@@ -20,6 +21,7 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
   const [starting, setStarting] = useState(false)
   const [statusText, setStatusText] = useState("")
   const [notice, setNotice] = useState<string | null>(null)
+  const [slowRunStartedAt, setSlowRunStartedAt] = useState<number | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const updateMyPresence = useUpdateMyPresence()
@@ -30,6 +32,10 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
       .map(([id, m]) => ({ id, ...m }))
       .sort((a, b) => a.createdAt - b.createdAt)
   )
+  const latestReplyAt = useStorage((root) =>
+    Math.max(0, ...Object.values(root.architect ?? {}).filter((m) => m.role === "assistant").map((m) => m.createdAt))
+  )
+  const shownNotice = notice ?? (slowRunNoticeVisible(slowRunStartedAt, latestReplyAt ?? 0) ? SLOW_RUN_NOTICE : null)
   const canUndo = useStorage((root) => (root.snapshots ? Object.keys(root.snapshots).length > 0 : false))
   const undoAiChange = useMutation(({ storage }) => restoreLatestSnapshot(storage), [])
 
@@ -65,16 +71,18 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
     if (!prompt.trim() || busy) return
     setInput("")
     setNotice(null)
+    setSlowRunStartedAt(null)
     setStarting(true)
     setStatusText("ArchFlow AI is analyzing your request…")
     updateMyPresence({ thinking: true })
+    const startedAt = Date.now()
     try {
       const run = await startRun("/api/ai/design", { prompt, roomId }, "/api/ai/design/token")
       setActiveRun(run)
       timeoutRef.current = setTimeout(() => {
-        // UI reset only: the run may still finish, and its result will still appear.
+        // UI reset only: the run may still finish; its reply clears the notice.
         finish()
-        setNotice("This is taking longer than expected. Any result will still appear when the run finishes.")
+        setSlowRunStartedAt(startedAt)
       }, RUN_TIMEOUT_MS)
     } catch (err) {
       finish()
@@ -146,9 +154,9 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
         </div>
       )}
 
-      {notice && !busy && (
+      {shownNotice && !busy && (
         <p role="alert" className="mx-3 mb-2 rounded-lg border border-state-warning/30 bg-state-warning/10 px-3 py-2 text-xs text-state-warning">
-          {notice}
+          {shownNotice}
         </p>
       )}
 
