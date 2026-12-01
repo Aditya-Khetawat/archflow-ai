@@ -7,8 +7,7 @@ import { saveSnapshot } from "@/lib/canvas-snapshots";
 import { appendMessageToRoot } from "@/lib/room-messages";
 import { logger } from "@/lib/logger";
 import { applyPlan, validatePlan, type LiveMapLike } from "@/lib/ai-plan";
-// Type-only: the agent core stays free of Prisma so it can run outside Trigger (tests, E2E).
-import type { Flow } from "@/lib/canvas-versions";
+import type { Proposal } from "@/lib/ai-proposal";
 import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
@@ -19,6 +18,7 @@ export { MAX_SNAPSHOTS } from "@/lib/canvas-snapshots";
 const AI_USER_ID = "archflow-ai";
 const AI_USER_INFO = { name: "ArchFlow AI", avatar: "", color: "#6457f9" };
 const FAILURE_MESSAGE = "ArchFlow AI couldn't complete that request. Your canvas was not changed.";
+const REVIEW_NOTE = "Review the highlighted changes on the canvas, then Apply or Discard them.";
 
 const assistantMessage = (content: string) => ({
   sender: AI_USER_INFO.name,
@@ -170,8 +170,6 @@ export interface DesignAgentDeps {
   };
   /** Asks the model for a plan; returns the tool calls it made. */
   generate(args: { system: string; prompt: string }): Promise<ToolCall[]>;
-  /** Records the canvas from before an applied AI change in version history. */
-  saveVersion?(flow: Flow, prompt: string): Promise<void>;
 }
 
 type DesignPayload = { prompt: string; roomId: string; userId: string };
@@ -332,8 +330,11 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
     if (actions.length > 0) {
       await status(`Placing ${addCount} node${addCount !== 1 ? "s" : ""} on the canvas…`, "thinking");
     }
-    // One atomic write: snapshot, canvas changes and the reply land together.
-    let before: Flow | null = null;
+    // On an empty canvas there is nothing to lose, so the design is applied straight
+    // away. Changes to existing work become a proposal that an editor applies or
+    // discards (lib/ai-proposal.ts). Either way it is one atomic write with the reply.
+    const fresh = nodeIds.size === 0;
+    const proposing = !fresh && actions.length > 0;
     await lb.mutateStorage(payload.roomId, ({ root }) => {
       const flow = root.get("flow") as (StorageNode & { toJSON(): unknown }) | undefined;
       const nodes = flow?.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> | undefined;
@@ -342,23 +343,24 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
         // Never report success for a design that couldn't be applied.
         throw new Error("This project's canvas isn't initialised; open it once and try again.");
       }
-      if (actions.length > 0) {
-        before = flow.toJSON() as Flow;
+      if (proposing) {
+        const proposal: Proposal = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          createdAt: Date.now(),
+          prompt: payload.prompt.slice(0, 500),
+          summary,
+          actions: JSON.stringify(actions),
+        };
+        root.set("proposal", proposal);
+      } else if (actions.length > 0) {
         saveSnapshot(root, flow);
         applyPlan(actions, nodes, edges);
       }
-      appendMessageToRoot(root, "architect", assistantMessage(summary));
+      appendMessageToRoot(root, "architect", assistantMessage(proposing ? `${summary}\n\n${REVIEW_NOTE}` : summary));
     });
 
-    await status(summary, "complete");
-    if (before && deps.saveVersion) {
-      // History is best-effort and comes after the user sees completion: the room
-      // snapshot still backs "Undo AI change" if the database is slow or down.
-      await deps.saveVersion(before, payload.prompt).catch((err) =>
-        logger.error("design_agent.version_save_failed", { roomId: payload.roomId, err })
-      );
-    }
-    return { success: true, actionsApplied: actions.length, summary };
+    await status(proposing ? "Proposed changes are ready to review." : summary, "complete");
+    return { success: true, actionsApplied: proposing ? 0 : actions.length, proposed: proposing ? actions.length : 0, summary };
   } catch (error) {
     logger.error("design_agent.run_failed", { roomId: payload.roomId, err: error });
     await lb
@@ -397,16 +399,6 @@ export const designAgent = task({
   run: async (payload: DesignPayload) =>
     runDesignAgent(payload, {
       liveblocks: getLiveblocks() as unknown as DesignAgentDeps["liveblocks"],
-      saveVersion: async (flow, prompt) => {
-        const { createVersion } = await import("@/lib/canvas-versions");
-        await createVersion({
-          projectId: payload.roomId,
-          kind: "AI",
-          label: prompt.trim().slice(0, 120),
-          author: { id: null, name: "ArchFlow AI" },
-          flow,
-        });
-      },
       generate: async ({ system, prompt }) => {
         const result = await withGeminiFallback(
           (model) =>

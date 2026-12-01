@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LiveMap, LiveObject, type Lson, type LsonObject } from "@liveblocks/client"
 import { runDesignAgent, MAX_SNAPSHOTS, type DesignAgentDeps } from "./design-agent"
+import { applyProposal, type Proposal } from "@/lib/ai-proposal"
 
 vi.mock("@/lib/liveblocks", () => ({ getLiveblocks: () => ({}) }))
 
@@ -84,6 +85,7 @@ describe("runDesignAgent", () => {
     ])
 
     const result = await runDesignAgent(payload, deps)
+    applyProposal(root)
 
     expect(nodeIds(root)).toEqual(["api", "cache", "user-db"])
     const flow = root.get("flow") as LiveObject<{ edges: LiveMap<string, Lson> }>
@@ -143,6 +145,7 @@ describe("runDesignAgent", () => {
         payload,
         makeDeps(root, async () => [{ toolName: "addNode", input: { id: "cache", label: "Cache", shape: "cylinder", colorIndex: 7, x: 500, y: 40 } }])
       )
+      applyProposal(root)
       const nodes = flowJson(root).nodes
       expect(nodes.api.position).toEqual({ x: 0, y: 0 })
       expect(nodes.cache.position).toEqual({ x: 500, y: 40 })
@@ -228,49 +231,51 @@ describe("runDesignAgent", () => {
     ])
     await runDesignAgent(payload, deps)
     expect(architectMessages(root)).toEqual([
-      expect.objectContaining({ role: "assistant", sender: "ArchFlow AI", senderId: "archflow-ai", content: "Added a cache." }),
+      expect.objectContaining({
+        role: "assistant",
+        sender: "ArchFlow AI",
+        senderId: "archflow-ai",
+        content: expect.stringMatching(/^Added a cache\.[\s\S]*Apply or Discard/),
+      }),
     ])
   })
 
-  describe("version history", () => {
-    const deleteUserDb = async () => [{ toolName: "deleteNode" as const, input: { id: "user-db" } }]
+  describe("proposals", () => {
+    const deleteUserDb = async () => [
+      { toolName: "deleteNode" as const, input: { id: "user-db" } },
+      { toolName: "finalizeDesign" as const, input: { summary: "Removed the user DB." } },
+    ]
+    const proposal = (r: AnyRoot) => r.get("proposal") as Proposal | undefined
 
-    it("records the canvas from before the change as a version", async () => {
-      const saveVersion = vi.fn<(flow: unknown, prompt: string) => Promise<void>>(async () => {})
-      await runDesignAgent(payload, { ...makeDeps(root, deleteUserDb), saveVersion })
+    it("proposes changes to an existing canvas instead of applying them", async () => {
+      await runDesignAgent({ ...payload, prompt: "drop the user db" }, makeDeps(root, deleteUserDb))
 
-      expect(saveVersion).toHaveBeenCalledTimes(1)
-      const [flow, prompt] = saveVersion.mock.calls[0] as [{ nodes: Record<string, unknown> }, string]
-      expect(Object.keys(flow.nodes).sort()).toEqual(["api", "user-db"])
-      expect(prompt).toBe("design")
-      expect(nodeIds(root)).toEqual(["api"])
+      expect(nodeIds(root)).toEqual(["api", "user-db"])
+      expect(root.get("snapshots")).toBeUndefined()
+      const p = proposal(root)!
+      expect(p).toEqual(expect.objectContaining({ prompt: "drop the user db", summary: "Removed the user DB." }))
+      expect(JSON.parse(p.actions)).toEqual([{ toolName: "deleteNode", input: { id: "user-db" } }])
     })
 
-    it("doesn't record a version when nothing was applied", async () => {
-      const saveVersion = vi.fn(async () => {})
-      const finalizeOnly = async () => [{ toolName: "finalizeDesign" as const, input: { summary: "Nothing to do." } }]
-      await runDesignAgent(payload, { ...makeDeps(root, finalizeOnly), saveVersion })
-      expect(saveVersion).not.toHaveBeenCalled()
+    it("applies a design to an empty canvas straight away", async () => {
+      const empty = makeRoom()
+      await runDesignAgent(payload, makeDeps(empty, async () => [
+        { toolName: "addNode", input: { id: "a", label: "A", shape: "rectangle", colorIndex: 1, x: 0, y: 0 } },
+      ]))
+      expect(nodeIds(empty)).toEqual(["a"])
+      expect(proposal(empty)).toBeUndefined()
     })
 
-    it("reports completion before recording the version, so a slow database can't hold up the user", async () => {
-      const saveVersion = vi.fn<(flow: unknown, prompt: string) => Promise<void>>(async () => {})
-      const deps = { ...makeDeps(root, deleteUserDb), saveVersion }
-      await runDesignAgent(payload, deps)
-      const broadcast = deps.liveblocks.broadcastEvent as ReturnType<typeof vi.fn>
-      const completeAt = broadcast.mock.calls.findIndex(([, e]) => (e as { status: string }).status === "complete")
-      expect(completeAt).toBeGreaterThanOrEqual(0)
-      expect(broadcast.mock.invocationCallOrder[completeAt]).toBeLessThan(saveVersion.mock.invocationCallOrder[0])
+    it("replaces an older pending proposal", async () => {
+      await runDesignAgent(payload, makeDeps(root, deleteUserDb))
+      const first = proposal(root)!.id
+      await runDesignAgent(payload, makeDeps(root, deleteUserDb))
+      expect(proposal(root)!.id).not.toBe(first)
     })
 
-    it("still succeeds when recording the version fails", async () => {
-      const saveVersion = vi.fn(async () => {
-        throw new Error("db down")
-      })
-      await expect(runDesignAgent(payload, { ...makeDeps(root, deleteUserDb), saveVersion })).resolves.toEqual(
-        expect.objectContaining({ success: true })
-      )
-      expect(nodeIds(root)).toEqual(["api"])
+    it("proposes nothing when the plan changes nothing", async () => {
+      await runDesignAgent(payload, makeDeps(root, async () => [{ toolName: "finalizeDesign", input: { summary: "Looks good." } }]))
+      expect(proposal(root)).toBeUndefined()
     })
   })
 
@@ -278,6 +283,7 @@ describe("runDesignAgent", () => {
     const deps = makeDeps(root, async () => [{ toolName: "deleteNode", input: { id: "user-db" } }])
 
     await runDesignAgent(payload, deps)
+    applyProposal(root)
 
     expect(nodeIds(root)).toEqual(["api"])
     const snapshots = root.get("snapshots") as LiveMap<string, { flow: string; createdAt: number }>
@@ -291,7 +297,10 @@ describe("runDesignAgent", () => {
       { toolName: "updateNodeData", input: { id: "api", label: "Gateway" } },
     ])
 
-    for (let i = 0; i < MAX_SNAPSHOTS + 2; i++) await runDesignAgent(payload, deps)
+    for (let i = 0; i < MAX_SNAPSHOTS + 2; i++) {
+      await runDesignAgent(payload, deps)
+      applyProposal(root)
+    }
 
     const snapshots = root.get("snapshots") as LiveMap<string, Lson>
     expect(snapshots.size).toBe(MAX_SNAPSHOTS)

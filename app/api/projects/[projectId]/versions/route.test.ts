@@ -128,6 +128,15 @@ describe("POST versions", () => {
     })
   })
 
+  it("saves a before-AI version, labelled with the prompt, when an editor applies an AI proposal", async () => {
+    expect((await calls.save({ kind: "ai", label: "add a cache" })).status).toBe(201)
+    expect(mocks.createVersion).toHaveBeenCalledWith(expect.objectContaining({ kind: "AI", label: "add a cache" }))
+  })
+
+  it("rejects unknown version kinds", async () => {
+    expect((await calls.save({ kind: "auto" })).status).toBe(400)
+  })
+
   it("allows saving without a name", async () => {
     expect((await calls.save({})).status).toBe(201)
     expect(mocks.createVersion).toHaveBeenCalledWith(expect.objectContaining({ label: null }))
