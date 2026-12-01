@@ -1,6 +1,6 @@
 import { LiveMap, LiveObject, type JsonObject, type Lson } from "@liveblocks/client"
 import type { LiveblocksEdge, LiveblocksNode } from "@liveblocks/react-flow"
-import { applyPlan, validatePlan, type LiveMapLike, type PlanAction } from "@/lib/ai-plan"
+import { applyPlan, validatePlan, type LiveMapLike, type PlanAction, type PlanToolName } from "@/lib/ai-plan"
 import { EDGE_SYNC_CONFIG, NODE_SYNC_CONFIG, saveSnapshot } from "@/lib/canvas-snapshots"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
@@ -14,6 +14,32 @@ export type Proposal = {
   prompt: string
   summary: string
   actions: string
+}
+
+const TOOLS = new Set<PlanToolName>(["addNode", "moveNode", "resizeNode", "updateNodeData", "deleteNode", "addEdge", "deleteEdge"])
+
+/**
+ * Reads a proposal's plan. The proposal lives in shared room storage that any editor's
+ * client can write, so a malformed value must never throw (it would break the canvas and
+ * AI panel for everyone). Returns null if it can't be read; unknown steps are dropped.
+ */
+export function parseProposalActions(raw: unknown): PlanAction[] | null {
+  if (typeof raw !== "string") return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parsed)) return null
+  return parsed.filter(
+    (a): a is PlanAction =>
+      Boolean(a) &&
+      typeof a === "object" &&
+      TOOLS.has((a as PlanAction).toolName) &&
+      Boolean((a as PlanAction).input) &&
+      typeof (a as PlanAction).input === "object"
+  )
 }
 
 export type FlowJson = { nodes: Record<string, unknown>; edges: Record<string, unknown> }
@@ -81,7 +107,9 @@ export function applyProposal(root: StorageRoot): boolean {
 
   const nodes = flow.get("nodes") as LiveMapLike<LiveblocksNode<CanvasNode>> & { keys(): Iterable<string> }
   const edges = flow.get("edges") as LiveMapLike<LiveblocksEdge<CanvasEdge>>
-  const actions = validatePlan(JSON.parse(proposal.actions) as PlanAction[], new Set(nodes.keys()))
+  const parsed = parseProposalActions(proposal.actions)
+  if (!parsed) return false
+  const actions = validatePlan(parsed, new Set(nodes.keys()))
 
   saveSnapshot(root, flow)
   applyPlan(actions, nodes, edges)

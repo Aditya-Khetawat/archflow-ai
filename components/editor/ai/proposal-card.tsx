@@ -5,7 +5,7 @@ import { useMutation, useStorage } from "@liveblocks/react"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useViewOnly } from "@/components/editor/view-only"
-import { applyProposal, discardProposal } from "@/lib/ai-proposal"
+import { applyProposal, discardProposal, parseProposalActions } from "@/lib/ai-proposal"
 import type { PlanAction } from "@/lib/ai-plan"
 
 type Storage = Parameters<typeof applyProposal>[0]
@@ -33,7 +33,11 @@ export function ProposalCard({ projectId }: { projectId: string }) {
   const [error, setError] = useState<string | null>(null)
 
   if (!proposal) return null
-  const summary = counts(JSON.parse(proposal.actions) as PlanAction[])
+  // Shared storage: read defensively so a malformed proposal can still be discarded.
+  const actions = parseProposalActions(proposal.actions)
+  const summary = actions ? counts(actions) : []
+  const text = typeof proposal.summary === "string" ? proposal.summary : ""
+  const prompt = typeof proposal.prompt === "string" ? proposal.prompt : ""
 
   async function onApply() {
     if (!proposal) return
@@ -42,7 +46,7 @@ export function ProposalCard({ projectId }: { projectId: string }) {
     const saved = await fetch(`/api/projects/${projectId}/versions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "ai", label: proposal.prompt.trim().slice(0, 120) || "AI change" }),
+      body: JSON.stringify({ kind: "ai", label: prompt.trim().slice(0, 120) || "AI change" }),
     }).catch(() => null)
     if (!saved?.ok) {
       setApplying(false)
@@ -58,7 +62,9 @@ export function ProposalCard({ projectId }: { projectId: string }) {
       className="mx-3 mb-2 rounded-xl border border-accent-ai/30 bg-accent-ai/10 px-3 py-2.5"
     >
       <p className="text-xs font-medium text-text-primary">Proposed changes</p>
-      <p className="mt-1 line-clamp-3 text-xs text-text-secondary">{proposal.summary}</p>
+      <p className="mt-1 line-clamp-3 text-xs text-text-secondary">
+        {actions ? text : "This proposal can't be read. Discard it and ask the AI again."}
+      </p>
       {summary.length ? (
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
           {summary.map((c) => (
@@ -77,7 +83,7 @@ export function ProposalCard({ projectId }: { projectId: string }) {
         <p className="mt-2 text-xs text-text-muted">An editor can apply or discard these changes.</p>
       ) : (
         <div className="mt-2.5 flex gap-2">
-          <Button size="sm" className="h-7 flex-1 bg-accent-ai text-xs text-white hover:bg-accent-ai/80" onClick={onApply} disabled={applying}>
+          <Button size="sm" className="h-7 flex-1 bg-accent-ai text-xs text-white hover:bg-accent-ai/80" onClick={onApply} disabled={applying || !actions}>
             {applying ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
             Apply changes
           </Button>

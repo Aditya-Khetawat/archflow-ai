@@ -29,8 +29,7 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { CanvasReadOnlyContext } from "@/components/editor/canvas/read-only-context"
 import { useVersionCheckpoints } from "@/hooks/useVersionCheckpoints"
-import { planDiff } from "@/lib/ai-proposal"
-import type { PlanAction } from "@/lib/ai-plan"
+import { parseProposalActions, planDiff } from "@/lib/ai-proposal"
 import type { NodeChange, EdgeChange } from "@xyflow/react"
 
 const nodeTypes = { canvasNode: CanvasNodeComponent }
@@ -121,8 +120,10 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
   const storedFlow = useStorage((root) => root.flow)
   const diff = useMemo(() => {
     if (!proposal || !storedFlow) return null
+    const actions = parseProposalActions(proposal.actions)
+    if (!actions) return null
     try {
-      return planDiff(JSON.parse(proposal.actions) as PlanAction[], {
+      return planDiff(actions, {
         nodes: storedFlow.nodes as Record<string, unknown>,
         edges: storedFlow.edges as Record<string, unknown>,
       })

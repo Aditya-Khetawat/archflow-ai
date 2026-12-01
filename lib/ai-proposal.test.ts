@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { LiveMap, LiveObject, type JsonObject, type Lson, type LsonObject } from "@liveblocks/client"
-import { applyProposal, discardProposal, planDiff, type Proposal } from "./ai-proposal"
+import { applyProposal, discardProposal, parseProposalActions, planDiff, type Proposal } from "./ai-proposal"
 import type { PlanAction } from "./ai-plan"
 
 function storedNode(id: string, label: string, x = 0) {
@@ -97,6 +97,36 @@ describe("discardProposal", () => {
     const root = makeRoot()
     discardProposal(root)
     expect(root.get("proposal")).toBeUndefined()
+    expect(Object.keys(flowJson(root).nodes).sort()).toEqual(["api", "db", "old"])
+  })
+})
+
+describe("parseProposalActions", () => {
+  it("reads a valid plan", () => {
+    expect(parseProposalActions(JSON.stringify(PLAN))).toEqual(PLAN)
+  })
+
+  it.each([
+    ["not json", "{oops"],
+    ["not a list", JSON.stringify({ toolName: "addNode" })],
+    ["missing", undefined],
+    ["wrong type", 42],
+  ])("returns null for a proposal that is %s, instead of throwing", (_name, raw) => {
+    expect(parseProposalActions(raw)).toBeNull()
+  })
+
+  it("drops steps with unknown tools or no input", () => {
+    const raw = JSON.stringify([...PLAN, { toolName: "dropDatabase", input: {} }, { toolName: "addNode" }, null])
+    expect(parseProposalActions(raw)).toEqual(PLAN)
+  })
+})
+
+describe("a malformed proposal in shared storage", () => {
+  it("is not applied and doesn't throw", () => {
+    const root = makeRoot(false)
+    root.set("proposal", { id: "x", createdAt: 1, prompt: "p", summary: "s", actions: "{broken" })
+    expect(() => applyProposal(root)).not.toThrow()
+    expect(applyProposal(root)).toBe(false)
     expect(Object.keys(flowJson(root).nodes).sort()).toEqual(["api", "db", "old"])
   })
 })
