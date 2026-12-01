@@ -3,7 +3,7 @@ import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
 import { logger } from "@/lib/logger"
 import { getLiveblocks } from "@/lib/liveblocks"
-import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
+import { canEdit, getAccessibleProject, getCurrentProjectIdentity, VIEW_ONLY_MESSAGE } from "@/lib/project-access"
 import { confirmAiRun, releaseAiRun, reserveAiRun } from "@/lib/rate-limit"
 import type { generateSpec } from "@/trigger/generate-spec"
 
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
 
   const project = await getAccessibleProject(body.data.roomId, identity)
   if (!project) return apiError(404, "Not found")
+  if (!canEdit(project)) return apiError(403, VIEW_ONLY_MESSAGE)
 
   const doc = (await getLiveblocks()
     .getStorageDocument(project.id, "json")

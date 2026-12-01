@@ -22,6 +22,8 @@ export interface ProjectSharePerson {
   displayName: string
   avatarUrl: string | null
   role: "owner" | "collaborator"
+  /** What they can do: owners and editors change the project, viewers only look. */
+  access: "owner" | "editor" | "viewer"
 }
 
 export interface ProjectShareDetails {
@@ -115,6 +117,7 @@ export async function getProjectShareDetails(
       collaborators: {
         select: {
           email: true,
+          role: true,
         },
         orderBy: {
           createdAt: "asc",
@@ -149,15 +152,18 @@ export async function getProjectShareDetails(
       displayName: getUserDisplayName(ownerUser, ownerEmail ?? "Project owner"),
       avatarUrl: ownerUser?.imageUrl ?? null,
       role: "owner",
+      access: "owner",
     },
-    collaborators: collaboratorEmails.map((email) => {
+    collaborators: collaboratorEmails.map((email, i) => {
       const user = collaboratorUsersByEmail.get(email) ?? null
+      const access = project.collaborators[i].role === "VIEWER" ? ("viewer" as const) : ("editor" as const)
 
       return {
         email,
         displayName: getUserDisplayName(user, email),
         avatarUrl: user?.imageUrl ?? null,
         role: "collaborator" as const,
+        access,
       }
     }),
   }

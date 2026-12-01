@@ -49,10 +49,17 @@ model ProjectSpec {
   @@index([projectId])
 }
 
+/// What a collaborator may do. The owner always has full control.
+enum CollaboratorRole {
+  EDITOR
+  VIEWER
+}
+
 model ProjectCollaborator {
-  id        String   @id @default(cuid())
+  id        String           @id @default(cuid())
   projectId String
   email     String
+  role      CollaboratorRole @default(EDITOR)
   createdAt DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

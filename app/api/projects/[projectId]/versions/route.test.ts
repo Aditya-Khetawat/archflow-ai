@@ -14,7 +14,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@clerk/nextjs/server", () => ({
   currentUser: async () => ({ fullName: "Ada Lovelace", primaryEmailAddress: { emailAddress: "ada@example.com" } }),
 }))
-vi.mock("@/lib/project-access", () => ({
+vi.mock("@/lib/project-access", async (importOriginal) => ({
+  canEdit: (await importOriginal<typeof import("@/lib/project-access")>()).canEdit,
+  VIEW_ONLY_MESSAGE: "view-only",
   getCurrentProjectIdentity: async () => ({ userId: mocks.userId.current, primaryEmailAddress: "owner@example.com" }),
   getAccessibleProject: mocks.getAccessibleProject,
 }))
@@ -83,6 +85,23 @@ describe("version routes", () => {
       }
     })
   }
+})
+
+describe("viewers", () => {
+  beforeEach(() => mocks.getAccessibleProject.mockResolvedValue({ ...project("p1"), role: "viewer" }))
+
+  it("can read history", async () => {
+    expect((await calls.list()).status).toBe(200)
+    expect((await calls.get()).status).toBe(200)
+  })
+
+  it("can't save, autosave or restore", async () => {
+    expect((await calls.save({ label: "x" })).status).toBe(403)
+    expect((await calls.checkpoint()).status).toBe(403)
+    expect((await calls.restore()).status).toBe(403)
+    expect(mocks.createVersion).not.toHaveBeenCalled()
+    expect(mocks.maybeCheckpoint).not.toHaveBeenCalled()
+  })
 })
 
 describe("GET versions", () => {

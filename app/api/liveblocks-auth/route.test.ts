@@ -4,6 +4,7 @@ import { jsonRequest, OWNER, SIGNED_OUT, STRANGER } from "@/test/helpers"
 const mocks = vi.hoisted(() => ({
   identity: { current: null as unknown },
   hasAccess: { current: false },
+  role: { current: "owner" as string },
   prepareSession: vi.fn(),
   allow: vi.fn(),
   authorize: vi.fn(),
@@ -18,6 +19,8 @@ vi.mock("@clerk/nextjs/server", () => ({
 vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => mocks.identity.current,
   userHasProjectAccess: async () => mocks.hasAccess.current,
+  getAccessibleProject: async (id: string) => (mocks.hasAccess.current ? { id, role: mocks.role.current } : null),
+  canEdit: (p: { role?: string }) => p.role !== "viewer",
 }))
 vi.mock("@/lib/liveblocks", () => ({
   getUserColor: () => "#fff",
@@ -35,6 +38,7 @@ describe("POST /api/liveblocks-auth", () => {
   beforeEach(() => {
     mocks.identity.current = OWNER
     mocks.hasAccess.current = true
+    mocks.role.current = "owner"
     const session = { FULL_ACCESS: ["*:write"], READ_ACCESS: ["*:read"], allow: mocks.allow, authorize: mocks.authorize }
     mocks.allow.mockReturnValue(session)
     mocks.prepareSession.mockReturnValue(session)
@@ -61,6 +65,19 @@ describe("POST /api/liveblocks-auth", () => {
     expect(res.status).toBe(200)
     expect(mocks.prepareSession).toHaveBeenCalledWith(OWNER.userId, expect.anything())
     expect(mocks.allow).toHaveBeenCalledTimes(1)
+    expect(mocks.allow).toHaveBeenCalledWith("p1", ["*:write"])
+  })
+
+  it("gives viewers a read-only token, so the server enforces it", async () => {
+    mocks.role.current = "viewer"
+    const res = await POST(jsonRequest("/api/liveblocks-auth", { room: "p1" }))
+    expect(res.status).toBe(200)
+    expect(mocks.allow).toHaveBeenCalledWith("p1", ["*:read"])
+  })
+
+  it("gives editors full access", async () => {
+    mocks.role.current = "editor"
+    await POST(jsonRequest("/api/liveblocks-auth", { room: "p1" }))
     expect(mocks.allow).toHaveBeenCalledWith("p1", ["*:write"])
   })
 

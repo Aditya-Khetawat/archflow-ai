@@ -2,7 +2,7 @@ import { tasks } from "@trigger.dev/sdk/v3"
 import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
 import { logger } from "@/lib/logger"
-import { getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
+import { canEdit, getAccessibleProject, getCurrentProjectIdentity, VIEW_ONLY_MESSAGE } from "@/lib/project-access"
 import { confirmAiRun, releaseAiRun, reserveAiRun } from "@/lib/rate-limit"
 import { roomParticipant } from "@/lib/room-identity"
 import { appendRoomMessage } from "@/lib/room-messages"
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   // The room ID is the project ID; only owners and collaborators may run the agent on it.
   const project = await getAccessibleProject(roomId, identity)
   if (!project) return apiError(404, "Not found")
+  if (!canEdit(project)) return apiError(403, VIEW_ONLY_MESSAGE)
 
   const reservation = await reserveAiRun(identity.userId, project.id)
   if (!reservation.ok) return reservation.response

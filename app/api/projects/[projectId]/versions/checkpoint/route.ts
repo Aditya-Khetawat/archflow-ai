@@ -9,7 +9,7 @@ import { versionAccess } from "@/lib/version-access"
  */
 export async function POST(request: Request, ctx: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await ctx.params
-  const access = await versionAccess(projectId)
+  const access = await versionAccess(projectId, { write: true })
   if (!access.ok) return access.response
   try {
     const final = new URL(request.url).searchParams.get("final") === "1"

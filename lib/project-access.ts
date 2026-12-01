@@ -19,33 +19,49 @@ export const getCurrentProjectIdentity = cache(async (): Promise<ProjectIdentity
   }
 })
 
-export async function getAccessibleProject(
-  projectId: string,
-  identity: ProjectIdentity
-) {
+export type ProjectRole = "owner" | "editor" | "viewer"
+
+/**
+ * The project if the user owns it or is a collaborator, with their role:
+ * "owner", "editor" or "viewer". Null without access.
+ */
+export async function getAccessibleProject(projectId: string, identity: ProjectIdentity) {
   if (!identity.userId) return null
 
-  return prisma.project.findFirst({
+  const email = identity.primaryEmailAddress
+  const project = await prisma.project.findFirst({
     where: {
       id: projectId,
-      OR: identity.primaryEmailAddress
+      OR: email
         ? [
             { ownerId: identity.userId },
-            {
-              collaborators: {
-                some: {
-                  email: {
-                    equals: identity.primaryEmailAddress,
-                    mode: "insensitive",
-                  },
-                },
-              },
-            },
+            { collaborators: { some: { email: { equals: email, mode: "insensitive" } } } },
           ]
         : [{ ownerId: identity.userId }],
     },
+    include: {
+      collaborators: {
+        where: { email: { equals: email ?? "", mode: "insensitive" } },
+        select: { role: true },
+        take: 1,
+      },
+    },
   })
+  if (!project) return null
+
+  const { collaborators, ...rest } = project
+  const role: ProjectRole =
+    project.ownerId === identity.userId ? "owner" : collaborators[0]?.role === "VIEWER" ? "viewer" : "editor"
+  return { ...rest, role }
 }
+
+/** Owners and editors may change the project; viewers only look. */
+export function canEdit(project: { role?: ProjectRole }) {
+  return project.role !== "viewer"
+}
+
+/** The error for a viewer trying to change something. */
+export const VIEW_ONLY_MESSAGE = "You have view-only access to this project."
 
 export async function userHasProjectAccess(
   projectId: string,

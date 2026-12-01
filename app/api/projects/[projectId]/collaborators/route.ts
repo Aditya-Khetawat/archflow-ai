@@ -7,12 +7,16 @@ import { prisma } from "@/lib/prisma"
 
 type Ctx = { params: Promise<{ projectId: string }> }
 
-const emailSchema = z.object({
-  email: z
-    .string({ invalid_type_error: "A valid email is required" })
-    .transform(normalizeCollaboratorEmail)
-    .pipe(z.string().email("A valid email is required")),
-})
+const email = z
+  .string({ invalid_type_error: "A valid email is required" })
+  .transform(normalizeCollaboratorEmail)
+  .pipe(z.string().email("A valid email is required"))
+const role = z.enum(["editor", "viewer"], { errorMap: () => ({ message: "Role must be editor or viewer" }) })
+const toDbRole = (r: "editor" | "viewer") => (r === "viewer" ? "VIEWER" : "EDITOR")
+
+const emailSchema = z.object({ email })
+const inviteSchema = z.object({ email, role: role.default("editor") })
+const roleSchema = z.object({ email, role })
 
 /** Only the project owner may change who has access. */
 async function requireOwner(ctx: Ctx) {
@@ -41,7 +45,7 @@ export async function POST(request: Request, ctx: Ctx) {
   const owner = await requireOwner(ctx)
   if (!owner.ok) return owner.response
 
-  const body = await parseBody(request, emailSchema)
+  const body = await parseBody(request, inviteSchema)
   if (!body.ok) return body.response
   const { email } = body.data
 
@@ -55,8 +59,23 @@ export async function POST(request: Request, ctx: Ctx) {
     return apiError(409, "That collaborator already has access")
   }
 
-  await prisma.projectCollaborator.create({ data: { projectId: owner.projectId, email } })
+  await prisma.projectCollaborator.create({ data: { projectId: owner.projectId, email, role: toDbRole(body.data.role) } })
   return Response.json({ ok: true }, { status: 201 })
+}
+
+/** Changes a collaborator between editor and viewer. */
+export async function PATCH(request: Request, ctx: Ctx) {
+  const owner = await requireOwner(ctx)
+  if (!owner.ok) return owner.response
+
+  const body = await parseBody(request, roleSchema)
+  if (!body.ok) return body.response
+
+  const key = { projectId_email: { projectId: owner.projectId, email: body.data.email } }
+  if (!(await prisma.projectCollaborator.findUnique({ where: key }))) return apiError(404, "Not found")
+
+  await prisma.projectCollaborator.update({ where: key, data: { role: toDbRole(body.data.role) } })
+  return Response.json({ ok: true })
 }
 
 export async function DELETE(request: Request, ctx: Ctx) {

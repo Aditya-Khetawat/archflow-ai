@@ -19,7 +19,7 @@ export async function GET(_request: Request, ctx: Ctx) {
 /** Saves a named version of the room's current canvas (read server-side, never from the client). */
 export async function POST(request: Request, ctx: Ctx) {
   const { projectId } = await ctx.params
-  const access = await versionAccess(projectId)
+  const access = await versionAccess(projectId, { write: true })
   if (!access.ok) return access.response
   const body = await parseBody(request, saveSchema)
   if (!body.ok) return body.response

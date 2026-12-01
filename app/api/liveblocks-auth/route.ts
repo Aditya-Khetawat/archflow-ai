@@ -2,7 +2,7 @@ import { z } from "zod"
 import { apiError, parseBody } from "@/lib/api"
 import { isDemoRoom } from "@/lib/demo"
 import { getLiveblocks, getUserColor } from "@/lib/liveblocks"
-import { getCurrentProjectIdentity, userHasProjectAccess } from "@/lib/project-access"
+import { canEdit, getAccessibleProject, getCurrentProjectIdentity } from "@/lib/project-access"
 import { roomParticipant } from "@/lib/room-identity"
 
 const bodySchema = z.object({ room: z.string().min(1) })
@@ -11,6 +11,8 @@ const bodySchema = z.object({ room: z.string().min(1) })
  * Issues a Liveblocks access token for exactly one room, after checking project
  * access in our database. Nothing is persisted on the Liveblocks side, so removing
  * a collaborator revokes their access as soon as their current token expires.
+ *
+ * Viewers get a read-only token, so Liveblocks itself rejects their writes.
  *
  * The public demo room is the one exception: anyone may view it, read-only, and
  * everyone in it (members included) appears anonymously.
@@ -21,9 +23,9 @@ export async function POST(request: Request) {
   const { room } = body.data
 
   const identity = await getCurrentProjectIdentity()
-  const isMember = identity.userId ? await userHasProjectAccess(room, identity) : false
+  const project = identity.userId ? await getAccessibleProject(room, identity) : null
 
-  if (!isMember) {
+  if (!project) {
     if (isDemoRoom(room)) return demoViewerToken(room)
     return identity.userId ? apiError(403, "Forbidden") : apiError(401, "Unauthorized")
   }
@@ -32,7 +34,7 @@ export async function POST(request: Request) {
   const session = getLiveblocks().prepareSession(me.id, {
     userInfo: { name: me.name, avatar: me.avatar, color: getUserColor(identity.userId!) },
   })
-  session.allow(room, session.FULL_ACCESS)
+  session.allow(room, canEdit(project) ? session.FULL_ACCESS : session.READ_ACCESS)
 
   const { status, body: token } = await session.authorize()
   return new Response(token, { status })

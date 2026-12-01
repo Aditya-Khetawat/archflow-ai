@@ -19,6 +19,8 @@ vi.mock("@clerk/nextjs/server", () => ({
 vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => mocks.identity.current,
   getAccessibleProject: async () => mocks.accessible.current,
+  canEdit: (p: { role?: string }) => p.role !== "viewer",
+  VIEW_ONLY_MESSAGE: "You have view-only access to this project.",
 }))
 vi.mock("@/lib/rate-limit", () => ({
   reserveAiRun: mocks.reserve,
@@ -51,6 +53,14 @@ describe("POST /api/ai/design", () => {
     mocks.identity.current = SIGNED_OUT
     const res = await POST(jsonRequest("/api/ai/design", { prompt: "x", roomId: "room-1" }))
     expect(res.status).toBe(401)
+  })
+
+  it("refuses viewers with 403 and starts nothing", async () => {
+    mocks.accessible.current = { ...project("room-1"), role: "viewer" }
+    const res = await POST(jsonRequest("/api/ai/design", { prompt: "design x", roomId: "victim-room", projectId: "x" }))
+    expect(res.status).toBe(403)
+    expect(mocks.reserve).not.toHaveBeenCalled()
+    expect(mocks.trigger).not.toHaveBeenCalled()
   })
 
   it("returns 404 and starts nothing when the user cannot access the room", async () => {

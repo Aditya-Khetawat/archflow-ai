@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/project-access", () => ({
   getCurrentProjectIdentity: async () => mocks.identity.current,
   getAccessibleProject: async () => mocks.accessible.current,
+  canEdit: (p: { role?: string }) => p.role !== "viewer",
+  VIEW_ONLY_MESSAGE: "You have view-only access to this project.",
 }))
 vi.mock("@/lib/rate-limit", () => ({
   reserveAiRun: mocks.reserve,
@@ -51,6 +53,14 @@ describe("POST /api/ai/spec", () => {
     mocks.reserve.mockResolvedValue({ ok: true, reservationId: "res_1" })
     mocks.confirm.mockResolvedValue(undefined)
     mocks.release.mockResolvedValue(undefined)
+  })
+
+  it("refuses viewers with 403 and starts nothing", async () => {
+    mocks.accessible.current = { ...project("p1"), role: "viewer" }
+    const res = await POST(jsonRequest("/api/ai/spec", { roomId: "p1" }))
+    expect(res.status).toBe(403)
+    expect(mocks.reserve).not.toHaveBeenCalled()
+    expect(mocks.trigger).not.toHaveBeenCalled()
   })
 
   it("returns 404 and starts nothing without project access", async () => {

@@ -20,7 +20,7 @@ function backupLabel(target: { kind: VersionKind; label: string | null }) {
  */
 export async function POST(_request: Request, ctx: { params: Promise<{ projectId: string; versionId: string }> }) {
   const { projectId, versionId } = await ctx.params
-  const access = await versionAccess(projectId)
+  const access = await versionAccess(projectId, { write: true })
   if (!access.ok) return access.response
   const target = await getVersion(projectId, versionId)
   if (!target) return apiError(404, "Not found")
