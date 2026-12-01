@@ -74,10 +74,20 @@ export async function readRoomFlow(projectId: string): Promise<Flow> {
 
 const tooLarge = (flow: Flow) => Buffer.byteLength(JSON.stringify(flow)) > MAX_VERSION_BYTES
 
-async function insertVersion(
-  db: Db,
-  args: { projectId: string; kind: VersionKind; label?: string | null; author: VersionAuthor; flow: Flow; contentHash?: string }
-): Promise<VersionSummary> {
+type NewVersion = {
+  projectId: string
+  kind: VersionKind
+  label?: string | null
+  author: VersionAuthor
+  flow: Flow
+  /** A version pruning must keep (the one being restored). */
+  keepId?: string
+}
+
+const lockProject = (tx: Pick<typeof prisma, "$executeRaw">, projectId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`versions:${projectId}`}))`
+
+async function insertVersion(db: Db, args: NewVersion & { contentHash?: string }): Promise<VersionSummary> {
   const version = await db.canvasVersion.create({
     data: {
       projectId: args.projectId,
@@ -92,7 +102,7 @@ async function insertVersion(
     },
     select: SUMMARY_SELECT,
   })
-  if (args.kind !== "MANUAL") await pruneVersions(db, args.projectId)
+  if (args.kind !== "MANUAL") await pruneVersions(db, args.projectId, args.keepId)
   return pick(version)
 }
 
@@ -102,35 +112,34 @@ function pick(v: VersionSummary): VersionSummary {
   return { id, kind, label, createdByName, nodeCount, edgeCount, createdAt }
 }
 
-async function pruneVersions(db: Db, projectId: string) {
+async function pruneVersions(db: Db, projectId: string, keepId?: string) {
   const overflow = await db.canvasVersion.findMany({
     where: { projectId, kind: { not: "MANUAL" } },
     orderBy: { createdAt: "desc" },
     skip: MAX_AUTOMATIC_VERSIONS,
     select: { id: true },
   })
-  if (overflow.length === 0) return
+  const ids = overflow.map((v) => v.id).filter((id) => id !== keepId)
+  if (ids.length === 0) return
   await db.canvasVersion.deleteMany({
-    where: { id: { in: overflow.map((v) => v.id) }, kind: { not: "MANUAL" } },
+    where: { id: { in: ids }, kind: { not: "MANUAL" } },
   })
 }
 
 /** Saves a version of the given canvas. Throws VersionError (413 too large, 409 too many named versions). */
-export async function createVersion(args: {
-  projectId: string
-  kind: VersionKind
-  label?: string | null
-  author: VersionAuthor
-  flow: Flow
-}): Promise<VersionSummary> {
+export async function createVersion(args: NewVersion): Promise<VersionSummary> {
   if (tooLarge(args.flow)) throw new VersionError(413, "This canvas is too large to save as a version.")
-  if (args.kind === "MANUAL") {
-    const named = await prisma.canvasVersion.count({ where: { projectId: args.projectId, kind: "MANUAL" } })
+  if (args.kind !== "MANUAL") return insertVersion(prisma, args)
+
+  // Count and insert under the project lock so parallel saves can't pass the cap together.
+  return prisma.$transaction(async (tx) => {
+    await lockProject(tx, args.projectId)
+    const named = await tx.canvasVersion.count({ where: { projectId: args.projectId, kind: "MANUAL" } })
     if (named >= MAX_MANUAL_VERSIONS) {
       throw new VersionError(409, `This project already has ${MAX_MANUAL_VERSIONS} saved versions.`)
     }
-  }
-  return insertVersion(prisma, args)
+    return insertVersion(tx, args)
+  })
 }
 
 export type CheckpointResult = { saved: boolean; reason?: "recent" | "empty" | "unchanged" | "too_large" }
@@ -166,7 +175,7 @@ export async function maybeCheckpoint(projectId: string, opts: { final?: boolean
   const contentHash = hashFlow(flow)
 
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`versions:${projectId}`}))`
+    await lockProject(tx, projectId)
     if (await recentAuto(tx)) return { saved: false, reason: "recent" as const }
 
     const latest = await tx.canvasVersion.findFirst({
@@ -181,12 +190,12 @@ export async function maybeCheckpoint(projectId: string, opts: { final?: boolean
   })
 }
 
-/** Newest first, without canvas data. */
+/** Newest first, without canvas data. Retention bounds the count, so this returns all of them. */
 export async function listVersions(projectId: string): Promise<VersionSummary[]> {
   return prisma.canvasVersion.findMany({
     where: { projectId },
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: MAX_MANUAL_VERSIONS + MAX_AUTOMATIC_VERSIONS,
     select: SUMMARY_SELECT,
   })
 }

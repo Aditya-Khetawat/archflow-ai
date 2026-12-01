@@ -167,7 +167,19 @@ describe("POST versions/[versionId]/restore", () => {
       label: "Before restoring Baseline",
       author: { id: OWNER.userId, name: "Ada Lovelace" },
       flow: CURRENT,
+      keepId: "v1",
     })
+  })
+
+  it.each([
+    [{ kind: "AUTO", label: null }, "Before restoring an autosave"],
+    [{ kind: "AI", label: "add a cache" }, "Before restoring the canvas from before an AI change"],
+    [{ kind: "RESTORE", label: "Before restoring Baseline" }, "Before restoring an earlier backup"],
+    [{ kind: "MANUAL", label: null }, "Before restoring a saved version"],
+  ])("labels the backup clearly when restoring %o", async (target, label) => {
+    mocks.getVersion.mockResolvedValue({ ...TARGET, ...target })
+    await calls.restore()
+    expect(mocks.createVersion).toHaveBeenCalledWith(expect.objectContaining({ label }))
   })
 
   it("returns no canvas when the current one couldn't be saved", async () => {

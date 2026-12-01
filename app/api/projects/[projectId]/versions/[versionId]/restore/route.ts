@@ -2,11 +2,15 @@ import { apiError } from "@/lib/api"
 import { createVersion, getVersion, readRoomFlow, type VersionKind } from "@/lib/canvas-versions"
 import { versionAccess, versionAuthor, versionErrorResponse } from "@/lib/version-access"
 
-const UNNAMED: Record<VersionKind, string> = {
-  MANUAL: "a saved version",
-  AUTO: "an autosave",
-  AI: "a version from before an AI change",
-  RESTORE: "a version from before a restore",
+/** Names the backup by what is being restored, without nesting earlier backup names. */
+function backupLabel(target: { kind: VersionKind; label: string | null }) {
+  const what: Record<VersionKind, string> = {
+    MANUAL: target.label ?? "a saved version",
+    AUTO: "an autosave",
+    AI: "the canvas from before an AI change",
+    RESTORE: "an earlier backup",
+  }
+  return `Before restoring ${what[target.kind]}`.slice(0, 120)
 }
 
 /**
@@ -26,9 +30,10 @@ export async function POST(_request: Request, ctx: { params: Promise<{ projectId
     await createVersion({
       projectId,
       kind: "RESTORE",
-      label: `Before restoring ${target.label ?? UNNAMED[target.kind]}`.slice(0, 120),
+      label: backupLabel(target),
       author,
       flow,
+      keepId: target.id,
     })
   } catch (err) {
     return versionErrorResponse(

@@ -31,6 +31,9 @@ vi.mock("@/lib/liveblocks", () => ({
 import {
   createVersion,
   hashFlow,
+  listVersions,
+  MAX_AUTOMATIC_VERSIONS,
+  MAX_MANUAL_VERSIONS,
   maybeCheckpoint,
   readRoomFlow,
   VersionError,
@@ -218,8 +221,31 @@ describe("createVersion", () => {
     })
   })
 
+  it("never prunes the version being restored, even if it is the oldest", async () => {
+    mocks.canvasVersion.findMany.mockResolvedValue([{ id: "target" }, { id: "old" }])
+    await createVersion({ projectId: "p1", kind: "RESTORE", label: "x", author, flow: ROOM_FLOW, keepId: "target" })
+    expect(mocks.canvasVersion.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["old"] }, kind: { not: "MANUAL" } },
+    })
+  })
+
+  it("checks the named-version cap under the project lock, so parallel saves can't exceed it", async () => {
+    await createVersion({ projectId: "p1", kind: "MANUAL", author, flow: ROOM_FLOW })
+    expect(mocks.executeRaw).toHaveBeenCalledTimes(1)
+    expect(mocks.executeRaw.mock.invocationCallOrder[0]).toBeLessThan(mocks.canvasVersion.count.mock.invocationCallOrder[0])
+  })
+
   it("does not prune after saving a named version", async () => {
     await createVersion({ projectId: "p1", kind: "MANUAL", author, flow: ROOM_FLOW })
     expect(mocks.canvasVersion.deleteMany).not.toHaveBeenCalled()
+  })
+})
+
+describe("listVersions", () => {
+  it("returns every version retention can keep, so old named versions stay reachable", async () => {
+    await listVersions("p1")
+    expect(mocks.canvasVersion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: MAX_MANUAL_VERSIONS + MAX_AUTOMATIC_VERSIONS })
+    )
   })
 })
