@@ -13,9 +13,9 @@ type Storage = Parameters<typeof applyProposal>[0]
 function counts(actions: PlanAction[]) {
   const n = (names: PlanAction["toolName"][]) => actions.filter((a) => names.includes(a.toolName)).length
   return [
-    { label: "added", value: n(["addNode"]), tone: "text-[#62C073]" },
-    { label: "changed", value: n(["updateNodeData", "moveNode", "resizeNode"]), tone: "text-[#FF990A]" },
-    { label: "removed", value: n(["deleteNode"]), tone: "text-[#FF6166]" },
+    { label: "added", value: n(["addNode"]), tone: "text-diff-add" },
+    { label: "changed", value: n(["updateNodeData", "moveNode", "resizeNode"]), tone: "text-diff-change" },
+    { label: "removed", value: n(["deleteNode"]), tone: "text-diff-remove" },
     { label: "links", value: n(["addEdge", "deleteEdge"]), tone: "text-text-secondary" },
   ].filter((c) => c.value > 0)
 }

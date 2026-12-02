@@ -1,3 +1,4 @@
+import { NODE_COLORS } from "@/types/canvas"
 // Internal viewBox coordinate space — nodes are scaled/offset to fit here.
 const VB_W = 500
 const VB_H = 280
@@ -93,7 +94,7 @@ export function FlowPreview({ nodes, edges, idPrefix }: FlowPreviewProps) {
           const y = nd.position.y * scale + offsetY
           const nw = (nd.width ?? 140) * scale
           const nh = (nd.height ?? 60) * scale
-          const fill = nd.data?.color ?? "#1F1F1F"
+          const fill = nd.data?.color ?? NODE_COLORS[0].fill
           const stroke = "rgba(255,255,255,0.2)"
           const sw = 1
           const shape = nd.data?.shape ?? "rectangle"

@@ -3,6 +3,7 @@
 import Image from "next/image"
 import { useOthers } from "@liveblocks/react"
 import { UserButton, useUser } from "@clerk/nextjs"
+import { NODE_COLORS } from "@/types/canvas"
 
 const MAX_VISIBLE = 5
 
@@ -25,7 +26,7 @@ export function CollaboratorAvatars({ offsetRight = 0 }: { offsetRight?: number 
                 key={other.connectionId}
                 name={other.info?.name ?? "Anonymous"}
                 avatar={other.info?.avatar}
-                color={other.info?.color ?? "#888888"}
+                color={other.info?.color ?? NODE_COLORS[0].text}
               />
             ))}
             {overflow > 0 && (

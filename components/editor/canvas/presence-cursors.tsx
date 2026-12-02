@@ -3,6 +3,7 @@
 import { useOthers } from "@liveblocks/react"
 import { useViewport } from "@xyflow/react"
 import { Loader2 } from "lucide-react"
+import { NODE_COLORS } from "@/types/canvas"
 
 export function PresenceCursors() {
   const others = useOthers()
@@ -18,7 +19,7 @@ export function PresenceCursors() {
 
         const x = cursor.x * viewport.zoom + viewport.x
         const y = cursor.y * viewport.zoom + viewport.y
-        const color = other.info?.color ?? "#888888"
+        const color = other.info?.color ?? NODE_COLORS[0].text
         const name = other.info?.name ?? "Anonymous"
 
         return (

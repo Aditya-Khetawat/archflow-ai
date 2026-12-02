@@ -22,6 +22,12 @@
   --color-state-error: #ff4d4f;
   --color-state-success: #34d399;
   --color-state-warning: #fbbf24;
+  /* Your own messages and the chat Send button */
+  --color-accent-chat: #62c073;
+  /* AI change preview: added, changed, removed */
+  --color-diff-add: #62c073;
+  --color-diff-change: #ff990a;
+  --color-diff-remove: #ff6166;
 
   --radius: 0.75rem;
 
@@ -127,23 +133,23 @@
   border-radius: 14px;
 }
 .react-flow__node.ai-add {
-  outline: 2px dashed #62c073;
+  outline: 2px dashed var(--color-diff-add);
   opacity: 0.9;
   pointer-events: none;
 }
 .react-flow__node.ai-change {
-  outline: 2px solid #ff990a;
+  outline: 2px solid var(--color-diff-change);
 }
 .react-flow__node.ai-remove {
-  outline: 2px dashed #ff6166;
+  outline: 2px dashed var(--color-diff-remove);
   opacity: 0.4;
 }
 .react-flow__edge.ai-add .react-flow__edge-path {
-  stroke: #62c073 !important;
+  stroke: var(--color-diff-add) !important;
   stroke-dasharray: 6 4;
 }
 .react-flow__edge.ai-remove .react-flow__edge-path {
-  stroke: #ff6166 !important;
+  stroke: var(--color-diff-remove) !important;
   stroke-dasharray: 6 4;
   opacity: 0.5;
 }

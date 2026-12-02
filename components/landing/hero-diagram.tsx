@@ -1,4 +1,5 @@
 import styles from "./hero-diagram.module.css"
+import { NODE_COLORS } from "@/types/canvas"
 
 type Shape = "circle" | "rect" | "cylinder" | "pill"
 type DiagramNode = {
@@ -14,15 +15,16 @@ type DiagramNode = {
   at: number // seconds into the sequence
 }
 
-// Same shapes and palette as the real canvas (types/canvas.ts NODE_COLORS).
+// Same shapes and palette as the real canvas.
+const C = NODE_COLORS
 const NODES: DiagramNode[] = [
-  { id: "client", label: "Web Client", shape: "circle", x: 20, y: 186, w: 76, h: 76, fill: "#3A1726", text: "#F75F8F", at: 1.0 },
-  { id: "gateway", label: "API Gateway", shape: "rect", x: 128, y: 200, w: 112, h: 48, fill: "#10233D", text: "#52A8FF", at: 1.2 },
-  { id: "shorten", label: "Shortener", shape: "rect", x: 286, y: 118, w: 112, h: 48, fill: "#10233D", text: "#52A8FF", at: 1.45 },
-  { id: "redirect", label: "Redirect", shape: "rect", x: 286, y: 282, w: 112, h: 48, fill: "#10233D", text: "#52A8FF", at: 1.6 },
-  { id: "postgres", label: "PostgreSQL", shape: "cylinder", x: 444, y: 110, w: 96, h: 64, fill: "#062822", text: "#0AC7B4", at: 1.85 },
-  { id: "redis", label: "Redis", shape: "cylinder", x: 444, y: 274, w: 96, h: 64, fill: "#3C1618", text: "#FF6166", at: 2.0 },
-  { id: "kafka", label: "Click events", shape: "pill", x: 286, y: 380, w: 112, h: 40, fill: "#331B00", text: "#FF990A", at: 2.2 },
+  { id: "client", label: "Web Client", shape: "circle", x: 20, y: 186, w: 76, h: 76, ...C[5], at: 1.0 },
+  { id: "gateway", label: "API Gateway", shape: "rect", x: 128, y: 200, w: 112, h: 48, ...C[1], at: 1.2 },
+  { id: "shorten", label: "Shortener", shape: "rect", x: 286, y: 118, w: 112, h: 48, ...C[1], at: 1.45 },
+  { id: "redirect", label: "Redirect", shape: "rect", x: 286, y: 282, w: 112, h: 48, ...C[1], at: 1.6 },
+  { id: "postgres", label: "PostgreSQL", shape: "cylinder", x: 444, y: 110, w: 96, h: 64, ...C[7], at: 1.85 },
+  { id: "redis", label: "Redis", shape: "cylinder", x: 444, y: 274, w: 96, h: 64, ...C[4], at: 2.0 },
+  { id: "kafka", label: "Click events", shape: "pill", x: 286, y: 380, w: 112, h: 40, ...C[3], at: 2.2 },
 ]
 
 // Orthogonal paths between node edges; each draws after its target appears.
@@ -70,7 +72,7 @@ export function HeroDiagram() {
       >
         <defs>
           <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="1" fill="#2a2a30" />
+            <circle cx="1" cy="1" r="1" style={{ fill: "var(--color-border-default)" }} />
           </pattern>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="rgba(255,255,255,0.45)" />
@@ -79,8 +81,8 @@ export function HeroDiagram() {
         <rect width="560" height="450" fill="url(#dots)" />
 
         <g className={styles.appear} style={{ animationDelay: "0.15s" }}>
-          <rect x="20" y="22" width="400" height="40" rx="20" fill="#62C073" />
-          <text x="40" y="47" fontSize="14" fontWeight="500" fill="#fff" className={styles.typing} style={{ animationDelay: "0.35s" }}>
+          <rect x="20" y="22" width="400" height="40" rx="20" style={{ fill: "var(--color-accent-chat)" }} />
+          <text x="40" y="47" fontSize="14" fontWeight="500" fill="white" className={styles.typing} style={{ animationDelay: "0.35s" }}>
             Design a URL shortener with caching and analytics
           </text>
         </g>

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Bot, FileText, Undo2 } from "lucide-react"
 import { BrandMark } from "@/components/brand-mark"
 import { HeroDiagram } from "@/components/landing/hero-diagram"
+import { NODE_COLORS } from "@/types/canvas"
 
 const REPO_URL = "https://github.com/Aditya-Khetawat/archflow-ai"
 
@@ -145,7 +146,7 @@ function Capability({
 function ArchitectFragment() {
   return (
     <div className="ml-auto flex max-w-md flex-col gap-3 rounded-3xl border border-border-default bg-bg-surface p-5" aria-hidden="true">
-      <p className="ml-10 rounded-2xl rounded-br-sm bg-[#62C073] px-4 py-2.5 text-sm font-medium text-white">
+      <p className="ml-10 rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-white">
         Put a Redis cache in front of the user database
       </p>
       <div className="flex gap-2">
@@ -166,15 +167,15 @@ function ArchitectFragment() {
 
 function CursorsFragment() {
   return (
-    <div className="relative h-56 overflow-hidden rounded-3xl border border-border-default bg-bg-base [background-image:radial-gradient(#2a2a30_1px,transparent_1px)] [background-size:20px_20px]" aria-hidden="true">
-      <div className="absolute left-[12%] top-[22%] rounded-xl border border-white/10 bg-[#10233D] px-5 py-3 text-sm font-medium text-[#52A8FF]">
+    <div className="relative h-56 overflow-hidden rounded-3xl border border-border-default bg-bg-base [background-image:radial-gradient(var(--color-border-default)_1px,transparent_1px)] [background-size:20px_20px]" aria-hidden="true">
+      <div className="absolute left-[12%] top-[22%] rounded-xl border border-white/10 px-5 py-3 text-sm font-medium" style={{ background: NODE_COLORS[1].fill, color: NODE_COLORS[1].text }}>
         Order Service
       </div>
-      <div className="absolute bottom-[20%] right-[12%] rounded-xl border border-white/10 bg-[#331B00] px-5 py-3 text-sm font-medium text-[#FF990A]">
+      <div className="absolute bottom-[20%] right-[12%] rounded-xl border border-white/10 px-5 py-3 text-sm font-medium" style={{ background: NODE_COLORS[3].fill, color: NODE_COLORS[3].text }}>
         Payments Queue
       </div>
-      <Cursor className="left-[44%] top-[34%]" color="#4ECDC4" name="Priya" />
-      <Cursor className="bottom-[34%] left-[30%]" color="#BB8FCE" name="Marco" />
+      <Cursor className="left-[44%] top-[34%]" color={NODE_COLORS[7].text} name="Priya" />
+      <Cursor className="bottom-[34%] left-[30%]" color={NODE_COLORS[2].text} name="Marco" />
     </div>
   )
 }
