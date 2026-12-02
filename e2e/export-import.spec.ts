@@ -46,6 +46,14 @@ test.describe("export and import", () => {
     expect(mmd.body.toString()).toContain('"API Gateway"')
   })
 
+  test("copying the Mermaid confirms it with a toast", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    await page.getByRole("button", { name: "Export", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Copy Mermaid" }).click()
+    await expect(page.getByText("Mermaid copied to clipboard")).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^flowchart LR/)
+  })
+
   test("a pasted Mermaid flowchart replaces the canvas in one undoable step", async ({ page }) => {
     await importMermaid(page, "flowchart LR\n  web[Web App] -->|HTTPS| api(API)\n  api --> db[(Postgres)]")
     await expect.poll(() => nodeLabels(page)).toEqual(["API", "Postgres", "Web App"])

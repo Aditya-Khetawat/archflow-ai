@@ -10,6 +10,7 @@ import { FlowPreview, type PreviewEdge, type PreviewNode } from "@/components/ed
 import { replaceFlow, type SavedFlow } from "@/lib/canvas-snapshots"
 import { cn } from "@/lib/utils"
 import { useViewOnly } from "@/components/editor/view-only"
+import { ListSkeleton } from "@/components/ui/skeleton"
 
 type VersionKind = "MANUAL" | "AUTO" | "AI" | "RESTORE"
 interface VersionItem {
@@ -227,9 +228,7 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
             </p>
           ) : null}
           {versions === null ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-text-muted" aria-label="Loading versions" />
-            </div>
+            <ListSkeleton label="Loading versions" />
           ) : versions.length === 0 ? (
             <p className="py-8 text-center text-xs leading-relaxed text-text-muted">
               {viewOnly

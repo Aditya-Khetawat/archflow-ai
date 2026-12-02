@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { RunTracker, startRun, type ActiveRun } from "@/components/editor/ai/run-tracker"
+import { ListSkeleton } from "@/components/ui/skeleton"
 
 const SpecMarkdown = dynamic(() => import("@/components/editor/ai/spec-markdown"), {
   loading: () => <Spinner />,
@@ -120,7 +121,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
       )}
 
       {specs === null ? (
-        <Spinner />
+        <ListSkeleton label="Loading specs" />
       ) : specs.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
           <FileText className="h-8 w-8 text-text-faint" />

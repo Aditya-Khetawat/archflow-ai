@@ -85,10 +85,12 @@ test.describe("managing roles", () => {
     await dialog.getByRole("combobox", { name: "Invite as" }).selectOption("viewer")
     await dialog.getByRole("button", { name: "Invite" }).click()
 
+    await expect(page.getByText("Invited viewer.e2e@example.com as a viewer")).toBeVisible()
     const role = dialog.getByRole("combobox", { name: "Role for viewer.e2e@example.com" })
     await expect(role).toHaveValue("viewer")
     await role.selectOption("editor")
     await expect(role).toHaveValue("editor")
+    await expect(page.getByText("viewer.e2e@example.com can now edit")).toBeVisible()
 
     await page.reload()
     await page.getByRole("button", { name: "Share" }).click()

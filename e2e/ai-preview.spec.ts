@@ -54,6 +54,7 @@ test.describe("AI change preview", () => {
 
     await expect(page.locator(".react-flow__node.ai-add, .react-flow__node.ai-change, .react-flow__node.ai-remove")).toHaveCount(0)
     await expect.poll(() => nodeLabels(page)).toEqual(AFTER)
+    await expect(page.getByText("AI changes applied")).toBeVisible()
 
     const versions = (await (await page.request.get(`/api/projects/${projectId}/versions`)).json()) as {
       versions: { kind: string; label: string }[]
@@ -68,6 +69,7 @@ test.describe("AI change preview", () => {
   test("Discard drops the proposal and leaves the canvas as it was", async ({ page }) => {
     const panel = page.getByRole("complementary", { name: "AI workspace" })
     await panel.getByRole("button", { name: "Discard" }).click()
+    await expect(page.getByText("Proposal discarded")).toBeVisible()
 
     await expect(page.locator(".react-flow__node.ai-add, .react-flow__node.ai-change, .react-flow__node.ai-remove")).toHaveCount(0)
     await expect.poll(() => nodeLabels(page)).toEqual(MICROSERVICES)

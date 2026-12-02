@@ -16,6 +16,7 @@ import {
   type ProjectSharePerson,
 } from "@/hooks/use-project-share"
 import { cn } from "@/lib/utils"
+import { ListSkeleton } from "@/components/ui/skeleton"
 
 interface ProjectShareDialogProps {
   projectId: string
@@ -247,9 +248,7 @@ export function ProjectShareDialog({
             </div>
 
             {loading && !data ? (
-              <div className="rounded-2xl border border-border-subtle bg-bg-elevated/40 px-4 py-6 text-sm text-text-muted">
-                Loading access list…
-              </div>
+              <ListSkeleton rows={2} label="Loading people with access" />
             ) : people.length > 0 ? (
               <div className="flex flex-col gap-3">
                 {people.map((person) => (

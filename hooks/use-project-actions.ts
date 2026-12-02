@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
+import { toast } from "sonner"
 
 export interface ProjectRow {
   id: string
@@ -64,12 +65,14 @@ export function useProjectActions() {
           body: JSON.stringify({ name: name.trim() }),
         })
         if (!res.ok) return setError(await errorMessage(res, "Couldn't rename the project."))
+        toast.success("Project renamed")
         close()
         router.refresh()
       } else if (dialogType === "delete" && activeProject) {
         const res = await fetch(`/api/projects/${activeProject.id}`, { method: "DELETE" })
         if (!res.ok) return setError(await errorMessage(res, "Couldn't delete the project."))
         const isActive = pathname === `/editor/${activeProject.id}`
+        toast.success(`Deleted ${activeProject.name}`)
         close()
         if (isActive) router.push("/editor")
         else router.refresh()

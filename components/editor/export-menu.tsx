@@ -3,12 +3,13 @@
 import { useState } from "react"
 import { Menu } from "@base-ui/react/menu"
 import { useRoom, useStorage } from "@liveblocks/react"
-import { Check, Download } from "lucide-react"
+import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toMermaid } from "@/lib/diagram-io/mermaid"
 import { toSvg } from "@/lib/diagram-io/svg"
 import { fileSlug, saveBlob, svgToPng } from "@/lib/diagram-io/download"
 import type { DiagramEdge, DiagramNode } from "@/lib/diagram-io/types"
+import { toast } from "sonner"
 
 const ITEM_CLASS =
   "flex cursor-default select-none items-center rounded-lg px-2.5 py-1.5 text-sm text-text-primary outline-none data-disabled:opacity-40 data-highlighted:bg-bg-subtle"
@@ -17,7 +18,6 @@ const ITEM_CLASS =
 export function ExportMenu({ projectName }: { projectName: string }) {
   const room = useRoom()
   const isEmpty = useStorage((root) => Object.keys(root.flow.nodes).length === 0) ?? false
-  const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
   const base = fileSlug(projectName)
 
@@ -54,8 +54,7 @@ export function ExportMenu({ projectName }: { projectName: string }) {
   const copyMermaid = async () => {
     const { nodes, edges } = currentDiagram()
     await navigator.clipboard.writeText(toMermaid(nodes, edges))
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1_500)
+    toast.success("Mermaid copied to clipboard")
   }
 
   return (
@@ -64,8 +63,8 @@ export function ExportMenu({ projectName }: { projectName: string }) {
         render={<Button variant="outline" size="sm" className="gap-2" />}
         aria-label="Export"
       >
-        {copied ? <Check className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-        <span className="hidden sm:inline">{copied ? "Copied" : failed ? "Export failed" : "Export"}</span>
+        <Download className="h-4 w-4" />
+        <span className="hidden sm:inline">{failed ? "Export failed" : "Export"}</span>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="end" className="z-50">

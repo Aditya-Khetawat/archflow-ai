@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 /** Roles the owner can give a collaborator. */
 export type CollaboratorAccess = "editor" | "viewer"
@@ -108,6 +109,7 @@ export function useProjectShare(projectId: string, open: boolean) {
         throw new Error(await parseResponseError(response, "Unable to invite collaborator"))
       }
 
+      toast.success(`Invited ${inviteEmail.trim().toLowerCase()} as ${inviteRole === "viewer" ? "a viewer" : "an editor"}`)
       setInviteEmail("")
       await reload()
     } catch (inviteError) {
@@ -134,6 +136,7 @@ export function useProjectShare(projectId: string, open: boolean) {
         throw new Error(await parseResponseError(response, "Unable to remove collaborator"))
       }
 
+      toast.success(`Removed ${email}`)
       await reload()
     } catch (removeError) {
       setError(getErrorMessage(removeError, "Unable to remove collaborator"))
@@ -159,6 +162,7 @@ export function useProjectShare(projectId: string, open: boolean) {
         throw new Error(await parseResponseError(response, "Unable to change role"))
       }
 
+      toast.success(role === "viewer" ? `${email} can now only view` : `${email} can now edit`)
       await reload()
     } catch (changeError) {
       setError(getErrorMessage(changeError, "Unable to change role"))
@@ -172,6 +176,7 @@ export function useProjectShare(projectId: string, open: boolean) {
 
     try {
       await navigator.clipboard.writeText(projectUrl)
+      toast.success("Link copied")
       setCopied(true)
       window.setTimeout(() => {
         setCopied(false)

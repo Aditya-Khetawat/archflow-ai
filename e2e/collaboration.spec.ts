@@ -3,6 +3,8 @@ import { AUTH_STATE } from "../playwright.config"
 import { createProject, deleteProject, importTemplate, nodeLabels, openProject } from "./helpers"
 
 test("two collaborators see each other's edits in real time", async ({ browser }) => {
+  // Two full browser sessions: give it room when the whole suite runs in parallel.
+  test.slow()
   const alice = await (await browser.newContext({ storageState: AUTH_STATE })).newPage()
   const bob = await (await browser.newContext({ storageState: AUTH_STATE })).newPage()
   const projectId = await createProject(alice, "E2E collaboration")

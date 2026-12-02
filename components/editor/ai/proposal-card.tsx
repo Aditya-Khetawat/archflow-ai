@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useViewOnly } from "@/components/editor/view-only"
 import { applyProposal, discardProposal, parseProposalActions } from "@/lib/ai-proposal"
 import type { PlanAction } from "@/lib/ai-plan"
+import { toast } from "sonner"
 
 type Storage = Parameters<typeof applyProposal>[0]
 
@@ -52,7 +53,8 @@ export function ProposalCard({ projectId }: { projectId: string }) {
       setApplying(false)
       return setError("Couldn't save a version first, so nothing was applied. Try again.")
     }
-    if (!apply()) setError("The canvas isn't ready yet. Reload the page and try again.")
+    if (apply()) toast.success("AI changes applied", { description: "Press Ctrl+Z (⌘Z on Mac) to undo." })
+    else setError("The canvas isn't ready yet. Reload the page and try again.")
     setApplying(false)
   }
 
@@ -87,7 +89,10 @@ export function ProposalCard({ projectId }: { projectId: string }) {
             {applying ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
             Apply changes
           </Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => discard()} disabled={applying}>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
+              discard()
+              toast("Proposal discarded")
+            }} disabled={applying}>
             Discard
           </Button>
         </div>

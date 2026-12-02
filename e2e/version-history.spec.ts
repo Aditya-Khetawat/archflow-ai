@@ -102,6 +102,20 @@ test.describe("version history", () => {
     await expect(history.getByRole("alert")).toHaveText("Couldn't load version history.")
   })
 
+  test("the version list shows placeholders while it loads", async ({ page }) => {
+    await openProject(page, projectId)
+    await page.route(isVersionList, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback()
+      await new Promise((r) => setTimeout(r, 1_500))
+      await route.fallback()
+    })
+    await page.getByRole("button", { name: "History", exact: true }).click()
+    const history = page.getByRole("complementary", { name: "Version history" })
+    await expect(history.locator('[data-slot="skeleton"]').first()).toBeVisible()
+    await expect(history.getByText("No versions yet.", { exact: false })).toBeVisible()
+    await expect(history.locator('[data-slot="skeleton"]')).toHaveCount(0)
+  })
+
   test("the autosave endpoint answers editors", async ({ page }) => {
     await openProject(page, projectId)
     const res = await page.request.post(`/api/projects/${projectId}/versions/checkpoint`)
