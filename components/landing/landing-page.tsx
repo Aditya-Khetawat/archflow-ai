@@ -146,7 +146,7 @@ function Capability({
 function ArchitectFragment() {
   return (
     <div className="ml-auto flex max-w-md flex-col gap-3 rounded-3xl border border-border-default bg-bg-surface p-5" aria-hidden="true">
-      <p className="ml-10 rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-white">
+      <p className="ml-10 rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-bg-base">
         Put a Redis cache in front of the user database
       </p>
       <div className="flex gap-2">

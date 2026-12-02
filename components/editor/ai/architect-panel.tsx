@@ -136,7 +136,7 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
                 ) : (
                   <li key={m.id} className="flex flex-col items-end gap-0.5">
                     <span className="text-[10px] text-text-faint">{m.sender}</span>
-                    <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-white">
+                    <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-bg-base">
                       {m.content}
                     </p>
                   </li>

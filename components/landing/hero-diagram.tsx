@@ -82,7 +82,7 @@ export function HeroDiagram() {
 
         <g className={styles.appear} style={{ animationDelay: "0.15s" }}>
           <rect x="20" y="22" width="400" height="40" rx="20" style={{ fill: "var(--color-accent-chat)" }} />
-          <text x="40" y="47" fontSize="14" fontWeight="500" fill="white" className={styles.typing} style={{ animationDelay: "0.35s" }}>
+          <text x="40" y="47" fontSize="14" fontWeight="500" className={styles.typing} style={{ fill: "var(--color-bg-base)", animationDelay: "0.35s" }}>
             Design a URL shortener with caching and analytics
           </text>
         </g>

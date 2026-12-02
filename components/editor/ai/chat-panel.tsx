@@ -84,7 +84,7 @@ export function ChatPanel() {
                       className={cn(
                         "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
                         isMe
-                          ? "rounded-br-sm bg-accent-chat font-medium text-white"
+                          ? "rounded-br-sm bg-accent-chat font-medium text-bg-base"
                           : "rounded-bl-sm border border-border-subtle bg-bg-elevated text-text-primary"
                       )}
                     >
