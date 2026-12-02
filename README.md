@@ -6,9 +6,13 @@
 
 **[Open the live demo](https://archflow-ai-three.vercel.app/demo)**: a real shared canvas, read-only, no account needed.
 
-![The public demo: a URL shortener architecture on the ArchFlow canvas](docs/images/demo-canvas.png)
+![Asking the AI architect for a Redis cache: the change arrives as a proposal on the canvas, then one click applies it](docs/images/ai-proposal.gif)
+
+*A real run, sped up while the model thinks: the AI proposes a cache and a rename, highlighted on the canvas, and Apply lands both as one undoable step.*
 
 Describe a system in plain English. An AI agent plans the change as structured tool calls, validates it against the current graph, and applies it to a shared canvas that every collaborator sees update live. When the design settles, generate a Markdown technical spec from the canvas and the conversation that produced it.
+
+[![The public demo: a URL shortener architecture on the ArchFlow canvas](docs/images/demo-canvas.png)](https://archflow-ai-three.vercel.app/demo)
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useMutation, useSyncStatus } from "@liveblocks/react"
-import { History, Loader2, X } from "lucide-react"
+import { Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -169,13 +169,7 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
     >
       <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-default md:hidden" />
       <div className="flex shrink-0 items-center gap-3 border-b border-border-default px-5 py-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-bg-subtle">
-          <History className="h-4 w-4 text-text-secondary" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-text-primary">Version history</p>
-          <p className="text-xs text-text-muted">Autosaves while you edit</p>
-        </div>
+        <h2 className="label-stamp min-w-0 flex-1 text-xs text-text-secondary">Version history</h2>
         <button
           onClick={onClose}
           aria-label="Close version history"
@@ -239,16 +233,16 @@ export function HistoryPanel({ isOpen, projectId, onClose, onRestored }: History
             groupByDay(versions).map((group) => (
               <section key={group.day} className="mt-2 first:mt-0">
                 <h3 className="px-1 py-2 text-xs font-medium text-text-muted">{group.day}</h3>
-                <ul className="space-y-1">
+                <ul className="divide-y divide-border-default border-y border-border-default">
                   {group.items.map((v) => {
                     const isSelected = selected === v.id
                     return (
-                      <li key={v.id} className={cn("rounded-xl", isSelected && "bg-bg-subtle")}>
+                      <li key={v.id} className={cn(isSelected && "bg-bg-subtle")}>
                         <button
                           type="button"
                           aria-expanded={isSelected}
                           onClick={() => select(isSelected ? null : v.id)}
-                          className="w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-bg-subtle"
+                          className="w-full px-3 py-2.5 text-left transition-colors hover:bg-bg-subtle"
                         >
                           <span className="block truncate text-sm text-text-primary">{versionTitle(v)}</span>
                           <span className="mt-0.5 flex gap-2 text-xs text-text-muted">
