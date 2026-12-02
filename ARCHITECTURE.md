@@ -46,7 +46,7 @@ Every route resolves the caller with Clerk, then checks project access in Postgr
 1. Read the room's current canvas and describe it to the model compactly (one line per node and connection).
 2. Ask Gemini for a plan expressed as **tool calls** (`addNode`, `addEdge`, `moveNode`, `deleteNode`, …). The tools have no `execute`; the model only plans.
 3. Validate the plan against the graph (an edge must point at a node that exists or is being added).
-4. Arrange it (`lib/diagram-layout.ts`): size nodes to their labels, lay out a fresh design left to right with dagre (the model's coordinates often overlap), keep the user's layout when extending, and attach each edge to the facing sides of its nodes.
+4. Arrange it (`lib/diagram-layout.ts`): size nodes to their labels, lay out a fresh design left to right with dagre (the model's coordinates often overlap), keep the user's layout when extending (a new node the model places on top of an existing one moves to the nearest clear spot), and attach each edge to the facing sides of its nodes.
 5. On an **empty canvas**, in a single storage mutation, snapshot the flow, apply the plan and post the reply. On a canvas with **existing work**, store the plan as a pending **proposal** instead (`lib/ai-proposal.ts`): everyone sees it as ghost changes (added green, changed amber, removed red), and an editor applies or discards it. Apply saves a "Before AI" version on the server, then re-validates the plan against the canvas as it is now and applies it in one undoable mutation, using the same `lib/ai-plan.ts` code the agent uses.
 6. On any failure, leave the canvas untouched and post an explanation instead.
 

@@ -10,6 +10,38 @@ export interface Box {
 
 export type Side = "top" | "bottom" | "left" | "right"
 
+const CLEAR_STEP = 20
+const CLEAR_MAX_RINGS = 80
+
+function collides(b: Box, taken: Box[], gap: number) {
+  return taken.some(
+    (t) => b.x < t.x + t.width + gap && t.x < b.x + b.width + gap && b.y < t.y + t.height + gap && t.y < b.y + b.height + gap
+  )
+}
+
+/**
+ * The nearest position to `box` where it covers none of `taken` (keeping `gap`
+ * around each). Searches outward in rings on a 20px grid; ties go to the first
+ * candidate found, so the result is deterministic.
+ */
+export function clearSpot(box: Box, taken: Box[], gap = 32): { x: number; y: number } {
+  if (!collides(box, taken, gap)) return { x: box.x, y: box.y }
+  let best: { x: number; y: number; d: number } | null = null
+  for (let r = 1; r <= CLEAR_MAX_RINGS; r++) {
+    if (best && r * CLEAR_STEP > best.d) break
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue
+        const x = box.x + dx * CLEAR_STEP
+        const y = box.y + dy * CLEAR_STEP
+        const d = Math.hypot(x - box.x, y - box.y)
+        if ((!best || d < best.d) && !collides({ ...box, x, y }, taken, gap)) best = { x, y, d }
+      }
+    }
+  }
+  return best ? { x: best.x, y: best.y } : { x: box.x, y: box.y }
+}
+
 const MAX_WIDTH = 280
 const CHAR_WIDTH = 7.5 // ~13px Geist
 const LABEL_PADDING = 48

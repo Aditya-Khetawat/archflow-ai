@@ -8,7 +8,7 @@ import { appendMessageToRoot } from "@/lib/room-messages";
 import { logger } from "@/lib/logger";
 import { applyPlan, validatePlan, type LiveMapLike } from "@/lib/ai-plan";
 import type { Proposal } from "@/lib/ai-proposal";
-import { layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
+import { clearSpot, layoutGraph, nodeSize, pickHandles, type Box } from "@/lib/diagram-layout";
 import { NODE_COLORS, SHAPE_DEFAULTS, NODE_SHAPES } from "@/types/canvas";
 import type { CanvasNode, CanvasEdge, NodeShape } from "@/types/canvas";
 import { GEMINI_MAX_RETRIES, google, withGeminiFallback } from "@/lib/gemini";
@@ -244,7 +244,8 @@ function describeCanvas(doc: unknown): { context: string; nodeIds: Set<string>; 
 /**
  * Turns the model's plan into a tidy diagram: sizes nodes to their labels, lays out a
  * fresh design (the model's own coordinates often overlap), keeps the user's layout
- * when extending, and attaches every new edge to the facing sides of its nodes.
+ * when extending (moving a new node only if it would cover one already there), and
+ * attaches every new edge to the facing sides of its nodes.
  */
 function arrangePlan(actions: ToolCall[], existing: Map<string, Box>, fresh: boolean): ToolCall[] {
   const boxes = new Map(existing);
@@ -266,9 +267,12 @@ function arrangePlan(actions: ToolCall[], existing: Map<string, Box>, fresh: boo
   return sized.map((call) => {
     const input = call.input as Record<string, number | string>;
     switch (call.toolName) {
-      case "addNode":
-        boxes.set(String(input.id), { x: +input.x, y: +input.y, width: +input.width, height: +input.height });
-        return call;
+      case "addNode": {
+        const box = { x: +input.x, y: +input.y, width: +input.width, height: +input.height };
+        const spot = fresh ? box : clearSpot(box, [...boxes.values()]);
+        boxes.set(String(input.id), { ...box, ...spot });
+        return spot.x === box.x && spot.y === box.y ? call : { ...call, input: { ...call.input, ...spot } };
+      }
       case "moveNode": {
         const b = boxes.get(String(input.id));
         if (b) boxes.set(String(input.id), { ...b, x: +input.x, y: +input.y });

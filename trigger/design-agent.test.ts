@@ -151,6 +151,20 @@ describe("runDesignAgent", () => {
       expect(nodes.cache.position).toEqual({ x: 500, y: 40 })
     })
 
+    it("moves a new block off existing ones when the model places it on top of them", async () => {
+      await runDesignAgent(
+        payload,
+        makeDeps(root, async () => [{ toolName: "addNode", input: { id: "cache", label: "Cache", shape: "cylinder", colorIndex: 7, x: 40, y: 20 } }])
+      )
+      applyProposal(root)
+      const { cache, api } = flowJson(root).nodes
+      const apiBox = { x: api.position.x, y: api.position.y, width: api.width ?? 160, height: api.height ?? 80 }
+      const overlap =
+        cache.position.x < apiBox.x + apiBox.width && apiBox.x < cache.position.x + cache.width &&
+        cache.position.y < apiBox.y + apiBox.height && apiBox.y < cache.position.y + cache.height
+      expect(overlap).toBe(false)
+    })
+
     it("widens nodes whose labels would otherwise be cut off", async () => {
       const empty = makeRoom()
       await runDesignAgent(payload, makeDeps(empty, async () => [addNode("w", "Payment Reconciliation Worker")]))
