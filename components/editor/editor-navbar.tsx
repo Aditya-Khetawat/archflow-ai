@@ -2,6 +2,8 @@
 
 import { History, LayoutTemplate, PanelLeftClose, PanelLeftOpen, Share2, Sparkles } from "lucide-react"
 import { UserButton } from "@clerk/nextjs"
+import Link from "next/link"
+import { BrandGlyph } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 
 interface EditorNavbarProps {
@@ -44,10 +46,13 @@ export function EditorNavbar({
           )}
           <span className="sr-only">Toggle sidebar</span>
         </Button>
+        <Link href="/editor" aria-label="All projects" className="hidden rounded-md sm:block">
+          <BrandGlyph className="h-6 w-6" />
+        </Link>
 
         {projectName ? (
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-text-primary">{projectName}</p>
+            <p className="truncate font-display text-sm font-semibold text-text-primary">{projectName}</p>
             <p className="hidden text-xs text-text-faint sm:block">Workspace</p>
           </div>
         ) : null}

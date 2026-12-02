@@ -46,7 +46,7 @@ export function StarterTemplatesModal({
             {CANVAS_TEMPLATES.map((template) => (
               <div
                 key={template.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-elevated transition-colors hover:border-border-subtle"
+                className="flex flex-col overflow-hidden rounded-lg border border-border-default bg-bg-elevated transition-colors hover:border-border-subtle"
               >
                 {/* Preview */}
                 <div className="bg-bg-base px-5 pt-5 pb-4">

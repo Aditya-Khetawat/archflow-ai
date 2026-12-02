@@ -7,6 +7,8 @@ import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { Button } from "@/components/ui/button"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
+import { BrandGlyph } from "@/components/brand-mark"
+import styles from "@/components/landing/landing.module.css"
 
 interface EditorHomeClientProps {
   ownedProjects: ProjectRow[]
@@ -32,17 +34,17 @@ export function EditorHomeClient({ ownedProjects, sharedProjects }: EditorHomeCl
         onRename={actions.openRename}
         onDelete={actions.openDelete}
       />
-      <main className="flex-1 overflow-hidden flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4 text-center px-4">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-medium text-text-primary">
-              Create a project or open an existing one
-            </h1>
-            <p className="text-sm text-text-muted">
-              Start a new architecture workspace, or choose a project from the sidebar.
+      <main className={`flex flex-1 items-center justify-center overflow-hidden ${styles.mat}`}>
+        <div className="flex max-w-md flex-col items-center gap-6 px-4 text-center">
+          <BrandGlyph className="h-14 w-14" />
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display text-2xl font-semibold text-text-primary">An empty baseboard</h1>
+            <p className="text-sm leading-relaxed text-text-muted">
+              Start a project and describe the system to the AI architect, or open one of your boards from the
+              projects panel.
             </p>
           </div>
-          <Button onClick={actions.openCreate} className="gap-2">
+          <Button onClick={actions.openCreate} size="lg" className="gap-2">
             <Plus className="h-4 w-4" />
             New Project
           </Button>

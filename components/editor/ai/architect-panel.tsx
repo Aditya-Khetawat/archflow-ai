@@ -100,13 +100,16 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
         <div className="px-4 pb-2 pt-3">
           {!messages || messages.length === 0 ? (
             <div className="flex flex-col items-center gap-5 py-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-ai/15">
-                <Bot className="h-6 w-6 text-accent-ai-text" />
-              </div>
+              <svg viewBox="0 0 64 56" className="h-14 w-16" aria-hidden="true">
+                <ellipse cx="36" cy="49" rx="22" ry="4.5" fill="black" opacity="0.45" />
+                <rect x="12" y="8" width="40" height="30" rx="5" style={{ fill: "var(--color-diff-add)", fillOpacity: 0.12, stroke: "var(--color-diff-add)" }} strokeWidth="1.5" />
+                <path d="M18 14 H34" style={{ stroke: "var(--color-diff-add)" }} strokeOpacity="0.55" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
               <div>
-                <p className="text-sm font-medium text-text-primary">ArchFlow AI Architect</p>
-                <p className="mt-1 text-xs leading-5 text-text-muted">
-                  Describe your system and I&apos;ll design the architecture on the canvas.
+                <p className="font-display text-sm font-semibold text-text-primary">The architect proposes. You decide.</p>
+                <p className="mt-1.5 text-xs leading-5 text-text-muted">
+                  Describe a system and it is laid out on the board. Changes to existing work arrive as a proposal
+                  you can apply or discard.
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2">
@@ -114,7 +117,7 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
                   <button
                     key={prompt}
                     onClick={() => setInput(prompt)}
-                    className="w-full rounded-full bg-bg-subtle px-4 py-2 text-left text-xs text-accent-ai-text transition-colors hover:bg-border-default"
+                    className="w-full rounded-md border border-accent-ai/40 bg-accent-ai/10 px-3.5 py-2.5 text-left text-xs text-accent-ai-text transition-colors hover:border-diff-add/60 hover:bg-accent-ai/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-diff-add"
                   >
                     {prompt}
                   </button>
@@ -129,14 +132,14 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
                     <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-ai/15">
                       <Bot className="h-3 w-3 text-accent-ai-text" aria-hidden="true" />
                     </span>
-                    <p className="max-w-[85%] rounded-2xl rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-accent-ai-text">
+                    <p className="max-w-[85%] rounded-lg rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-accent-ai-text">
                       {m.content}
                     </p>
                   </li>
                 ) : (
                   <li key={m.id} className="flex flex-col items-end gap-0.5">
                     <span className="text-[10px] text-text-faint">{m.sender}</span>
-                    <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-bg-base">
+                    <p className="max-w-[85%] rounded-lg rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-bg-base">
                       {m.content}
                     </p>
                   </li>

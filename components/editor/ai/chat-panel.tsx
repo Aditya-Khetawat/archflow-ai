@@ -62,7 +62,7 @@ export function ChatPanel() {
         <div className="px-4 pb-2 pt-3">
           {!messages || messages.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-bg-subtle">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-bg-subtle">
                 <MessageSquare className="h-5 w-5 text-text-muted" />
               </div>
               <div>
@@ -82,7 +82,7 @@ export function ChatPanel() {
                     </div>
                     <p
                       className={cn(
-                        "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
+                        "max-w-[85%] rounded-lg px-3 py-2 text-xs",
                         isMe
                           ? "rounded-br-sm bg-accent-chat font-medium text-bg-base"
                           : "rounded-bl-sm border border-border-subtle bg-bg-elevated text-text-primary"

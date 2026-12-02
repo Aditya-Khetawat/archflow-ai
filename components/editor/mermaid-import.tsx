@@ -24,7 +24,7 @@ export function MermaidImport({ onImport }: { onImport: (diagram: CanvasTemplate
   }
 
   return (
-    <section className="mt-8 rounded-2xl border border-border-default bg-bg-elevated p-5">
+    <section className="mt-8 rounded-lg border border-border-default bg-bg-elevated p-5">
       <p className="text-base font-semibold text-text-primary">Paste a Mermaid flowchart</p>
       <p className="mt-1.5 text-sm text-text-muted">
         Shapes, labels, links and <code className="font-mono text-xs">style</code> colours come across; ArchFlow lays it out.

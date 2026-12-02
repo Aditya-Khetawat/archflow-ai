@@ -88,7 +88,7 @@ function DesignConversation() {
       <ol className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
         {messages.map((m) =>
           m.role === "user" ? (
-            <li key={m.createdAt} className="ml-6 rounded-2xl rounded-br-sm bg-bg-elevated px-3.5 py-2.5 text-sm text-text-primary">
+            <li key={m.createdAt} className="ml-6 rounded-lg rounded-br-sm bg-bg-elevated px-3.5 py-2.5 text-sm text-text-primary">
               {m.content}
             </li>
           ) : (

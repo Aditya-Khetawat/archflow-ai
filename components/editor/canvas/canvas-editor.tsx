@@ -387,12 +387,9 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
         minZoom={0.2}
         className="bg-bg-base"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={24}
-          size={1.5}
-          color="var(--color-border-subtle)"
-        />
+        {/* A cutting mat: fine rules every square, stronger ones every five. */}
+        <Background id="mat-minor" variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="rgba(238, 234, 225, 0.028)" />
+        <Background id="mat-major" variant={BackgroundVariant.Lines} gap={120} lineWidth={1} color="rgba(238, 234, 225, 0.06)" />
       </ReactFlow>
       <CanvasControls
         onZoomIn={() => zoomIn({ duration: 200 })}

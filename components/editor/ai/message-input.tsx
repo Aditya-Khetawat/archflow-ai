@@ -38,7 +38,7 @@ export function MessageInput({ value, onChange, onSubmit, placeholder, busy = fa
 
   return (
     <div className="shrink-0 border-t border-border-default p-3">
-      <div className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-bg-elevated p-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-elevated p-3">
         <Textarea
           ref={ref}
           value={value}

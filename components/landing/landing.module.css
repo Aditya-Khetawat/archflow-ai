@@ -1,0 +1,37 @@
+/* The baseboard: a graphite cutting mat under one warm lamp. */
+.mat {
+  background-color: var(--color-bg-base);
+  background-image:
+    radial-gradient(ellipse 70% 60% at 12% -10%, rgba(243, 195, 122, 0.11), transparent 60%),
+    linear-gradient(rgba(238, 234, 225, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 234, 225, 0.06) 1px, transparent 1px),
+    linear-gradient(rgba(238, 234, 225, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 234, 225, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: 0 0, -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+}
+
+/* A sheet of museum board pinned to the mat. */
+.sheet {
+  background: var(--color-text-primary);
+  color: #1d201e;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 10px 18px 32px -14px rgba(0, 0, 0, 0.8);
+}
+
+.pin {
+  background: radial-gradient(circle at 35% 35%, #f4d9a8, #b98a45 60%, #6d4f22);
+  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Rows ruled like a model shop's ledger. */
+.ledger > * + * {
+  border-top: 1px solid var(--color-border-default);
+}
+
+/* Ink on the sheet: secondary lines stay readable (AA) on museum board. */
+.sheetMeta {
+  color: #5c5950;
+}
+.sheetBody {
+  color: #34322d;
+}

@@ -41,14 +41,14 @@ function CollaboratorAvatar({ person }: { person: ProjectSharePerson }) {
       <div
         role="img"
         aria-label={person.displayName}
-        className="h-10 w-10 rounded-2xl border border-border-subtle bg-cover bg-center"
+        className="h-10 w-10 rounded-lg border border-border-subtle bg-cover bg-center"
         style={{ backgroundImage: `url(${person.avatarUrl})` }}
       />
     )
   }
 
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-border-subtle bg-bg-elevated text-xs font-medium text-text-secondary">
+    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-xs font-medium text-text-secondary">
       {getInitials(person)}
     </div>
   )
@@ -73,7 +73,7 @@ function CollaboratorRow({
 }) {
   const editableRole = canManage && person.role === "collaborator" && person.email && onChangeRole
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-bg-elevated/70 px-3 py-3">
+    <div className="flex items-center gap-3 rounded-lg border border-border-subtle bg-bg-elevated/70 px-3 py-3">
       <CollaboratorAvatar person={person} />
 
       <div className="min-w-0 flex-1">
@@ -156,7 +156,7 @@ export function ProjectShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[calc(100%-2rem)] gap-0 rounded-3xl border border-border-subtle bg-bg-surface p-0 text-text-primary sm:max-w-xl">
+      <DialogContent className="max-w-[calc(100%-2rem)] gap-0 rounded-xl border border-border-subtle bg-bg-surface p-0 text-text-primary sm:max-w-xl">
         <DialogHeader className="border-b border-border-default px-6 py-5">
           <DialogTitle>Share project</DialogTitle>
           <DialogDescription className="text-text-muted">
@@ -168,7 +168,7 @@ export function ProjectShareDialog({
 
         <div className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto px-6 py-5">
           {canManage ? (
-            <div className="rounded-2xl border border-border-subtle bg-bg-elevated/60 p-4">
+            <div className="rounded-lg border border-border-subtle bg-bg-elevated/60 p-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium text-text-primary">Workspace link</p>
@@ -192,7 +192,7 @@ export function ProjectShareDialog({
 
           {canManage ? (
             <form
-              className="rounded-2xl border border-border-subtle bg-bg-elevated/60 p-4"
+              className="rounded-lg border border-border-subtle bg-bg-elevated/60 p-4"
               onSubmit={(event) => {
                 event.preventDefault()
                 void invite()
@@ -224,7 +224,7 @@ export function ProjectShareDialog({
               </div>
             </form>
           ) : (
-            <div className="rounded-2xl border border-border-subtle bg-bg-elevated/60 p-4">
+            <div className="rounded-lg border border-border-subtle bg-bg-elevated/60 p-4">
               <div className="flex items-start gap-3">
                 <div className="rounded-xl border border-border-subtle bg-bg-surface p-2">
                   <Shield className="h-4 w-4 text-text-secondary" />
@@ -264,14 +264,14 @@ export function ProjectShareDialog({
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-border-subtle bg-bg-elevated/40 px-4 py-6 text-sm text-text-muted">
+              <div className="rounded-lg border border-border-subtle bg-bg-elevated/40 px-4 py-6 text-sm text-text-muted">
                 No collaborators yet.
               </div>
             )}
           </div>
 
           {error ? (
-            <p className="rounded-2xl border border-state-error/30 bg-state-error/10 px-4 py-3 text-sm text-state-error">
+            <p className="rounded-lg border border-state-error/30 bg-state-error/10 px-4 py-3 text-sm text-state-error">
               {error}
             </p>
           ) : null}

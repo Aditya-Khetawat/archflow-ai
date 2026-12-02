@@ -5,8 +5,8 @@ import { buttonVariants } from "@/components/ui/button"
 export function AccessDenied() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg-base px-4">
-      <div className="flex w-full max-w-md flex-col items-center rounded-3xl border border-border-subtle bg-bg-surface px-8 py-10 text-center">
-        <div className="mb-4 rounded-2xl border border-border-subtle bg-bg-elevated p-4">
+      <div className="flex w-full max-w-md flex-col items-center rounded-xl border border-border-subtle bg-bg-surface px-8 py-10 text-center">
+        <div className="mb-4 rounded-lg border border-border-subtle bg-bg-elevated p-4">
           <Lock className="h-8 w-8 text-text-secondary" />
         </div>
         <h1 className="text-lg font-medium text-text-primary">You don&apos;t have access to this workspace.</h1>

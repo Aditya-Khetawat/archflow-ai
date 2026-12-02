@@ -5,8 +5,9 @@ export const alt = "ArchFlow AI: design system architecture by describing it"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
-const BG = "#080809"
-const ACCENT = "#00c8d4"
+const BG = "#0e100f"
+const PAPER = "#eeeae1"
+const WOOD = "#c9a774"
 const LINE = "rgba(255,255,255,0.28)"
 
 /** A small architecture diagram in the canvas's own palette. */
@@ -62,26 +63,16 @@ export default function OpengraphImage() {
           justifyContent: "space-between",
           padding: "64px 72px",
           background: BG,
-          color: "#f0f0f4",
+          color: PAPER,
           fontFamily: "sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 14,
-              background: ACCENT,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg width="34" height="34" viewBox="13 13 38 38">
-              <path d="M32 13 L48.5 51 H40.6 L37.2 42.6 H26.8 L23.4 51 H15.5 Z M29.4 36.2 H34.6 L32 29.6 Z" fill={BG} />
-            </svg>
-          </div>
+          <svg width="60" height="60" viewBox="0 0 32 32">
+            <path d="M6 9 L19 9 L26 16 L26 27 L6 27 Z" fill="black" fillOpacity="0.55" transform="translate(1.5 1.5)" />
+            <path d="M5 7 L19 7 L26 14 L26 25 L5 25 Z" fill={PAPER} />
+            <path d="M19 7 L19 14 L26 14 Z" fill={WOOD} />
+          </svg>
           <div style={{ fontSize: 34, fontWeight: 700 }}>ArchFlow AI</div>
         </div>
 

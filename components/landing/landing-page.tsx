@@ -1,216 +1,314 @@
 import Link from "next/link"
-import { Bot, FileText, Undo2 } from "lucide-react"
-import { BrandMark } from "@/components/brand-mark"
-import { HeroDiagram } from "@/components/landing/hero-diagram"
+import { ArrowUpRight, Check, Undo2 } from "lucide-react"
+import { BrandGlyph, BrandMark } from "@/components/brand-mark"
+import { HeroModel } from "@/components/landing/hero-model"
 import { NODE_COLORS } from "@/types/canvas"
+import styles from "./landing.module.css"
 
 const REPO_URL = "https://github.com/Aditya-Khetawat/archflow-ai"
 
-const primaryCta =
-  "inline-flex items-center justify-center rounded-xl bg-accent-primary px-5 py-2.5 text-sm font-semibold text-bg-base transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary"
-const secondaryCta =
-  "inline-flex items-center justify-center rounded-xl border border-border-subtle px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary"
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-text-primary"
+const paperBlock = `inline-flex items-center justify-center gap-2 rounded-md bg-text-primary px-5 py-3 text-sm font-semibold text-bg-base shadow-[var(--shadow-block)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 ${focusRing}`
+const outlineBlock = `inline-flex items-center justify-center gap-2 rounded-md border border-border-subtle bg-bg-surface/60 px-5 py-3 text-sm font-medium text-text-primary transition-colors hover:border-text-faint hover:bg-bg-elevated ${focusRing}`
+const navLink = `rounded-md px-3 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary ${focusRing}`
 
 export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
+  const startHref = "/sign-up"
   return (
     <div className="min-h-dvh bg-bg-base text-text-primary">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <BrandMark />
-        <nav className="flex items-center gap-1 sm:gap-2">
-          <a href={REPO_URL} className="rounded-lg px-3 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary">
-            GitHub
-          </a>
-          <Link href="/sign-in" className="rounded-lg px-3 py-1.5 text-sm text-text-secondary transition-colors hover:text-text-primary">
-            Sign in
-          </Link>
-        </nav>
-      </header>
+      <div className={styles.mat}>
+        <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
+          <BrandMark />
+          <nav aria-label="Main" className="flex items-center gap-1">
+            {demoAvailable ? (
+              <Link href="/demo" className={`hidden sm:inline-flex ${navLink}`}>
+                Live demo
+              </Link>
+            ) : null}
+            <a href={`${REPO_URL}/blob/main/ARCHITECTURE.md`} className={`hidden md:inline-flex ${navLink}`}>
+              Architecture
+            </a>
+            <a href={REPO_URL} className={`hidden sm:inline-flex ${navLink}`}>
+              GitHub
+            </a>
+            <Link href="/sign-in" className={navLink}>
+              Sign in
+            </Link>
+          </nav>
+        </header>
 
-      <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:pt-16">
-          <div className="max-w-xl">
-            <h1 className="text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
-              Design system architecture by describing it.
-            </h1>
-            <p className="mt-6 text-lg leading-relaxed text-text-secondary">
-              Tell the AI architect what you&apos;re building. It lays the system out on a canvas your team edits
-              together in real time, and turns the result into a technical spec.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              {demoAvailable ? (
-                <>
-                  <Link href="/demo" className={primaryCta}>
-                    View live demo
-                  </Link>
-                  <Link href="/sign-up" className={secondaryCta}>
+        <main>
+          <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:pb-28 lg:pt-14">
+            <div className="max-w-xl">
+              <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] font-semibold leading-[1.04] text-balance">
+                Design system architecture by describing it.
+              </h1>
+              <p className="mt-6 max-w-md text-lg leading-relaxed text-text-secondary text-pretty">
+                Tell the AI architect what you&apos;re building. It sets the system out on a canvas your team edits
+                together, proposes every change before it lands, and writes up the spec.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                {demoAvailable ? (
+                  <>
+                    <Link href="/demo" className={paperBlock}>
+                      Open the live demo
+                    </Link>
+                    <Link href={startHref} className={outlineBlock}>
+                      Start a project
+                    </Link>
+                  </>
+                ) : (
+                  <Link href={startHref} className={paperBlock}>
                     Start a project
                   </Link>
-                </>
-              ) : (
-                <Link href="/sign-up" className={primaryCta}>
-                  Start a project
-                </Link>
-              )}
+                )}
+              </div>
+              {demoAvailable ? (
+                <p className="mt-4 text-sm text-text-muted">A real shared canvas, read-only. No account needed.</p>
+              ) : null}
             </div>
-            {demoAvailable && (
-              <p className="mt-4 text-sm text-text-muted">The demo opens a real shared canvas, read-only, no account needed.</p>
-            )}
+            <HeroModel />
+          </section>
+        </main>
+      </div>
+
+      <section aria-labelledby="propose" className="border-t border-border-default">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:py-32">
+          <div className="max-w-md">
+            <h2 id="propose" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
+              The AI proposes. You set it down.
+            </h2>
+            <p className="mt-5 leading-relaxed text-text-secondary">
+              Ask for an edit in plain English: add a cache, split a service, drop a queue. The architect plans it as
+              structured steps, checks them against the diagram, and holds the result above the board, so your team
+              sees exactly what would change before anything does.
+            </p>
+            <p className="mt-4 leading-relaxed text-text-secondary">
+              Apply it, discard it, or undo it later. A version is saved before every change.
+            </p>
           </div>
-          <HeroDiagram />
-        </section>
+          <ProposalBench />
+        </div>
+      </section>
 
-        <section className="border-t border-border-default">
-          <div className="mx-auto flex max-w-6xl flex-col gap-20 px-5 py-20 sm:px-8 lg:gap-24 lg:py-28">
-            <Capability
-              title="Ask for a change. Keep the ones you like."
-              body="Describe an edit in plain English: add a cache, split a service, drop a queue. The architect plans it against your current diagram and applies it in one step. If it isn't right, one click puts the canvas back."
-            >
-              <ArchitectFragment />
-            </Capability>
-
-            <Capability
-              title="One canvas, everyone on it."
-              body="Teammates see each other's cursors and every edit as it happens, including the AI's. Shapes, labels and connections stay in sync without anyone saving or refreshing."
-              reverse
-            >
-              <CursorsFragment />
-            </Capability>
-
-            <Capability
-              title="From diagram to spec."
-              body="Generate a Markdown technical spec from the canvas and the conversation that shaped it: components, data flow, technology choices and trade-offs. Every version is kept with the project."
-            >
-              <SpecFragment />
-            </Capability>
+      <section aria-labelledby="together" className={`border-t border-border-default ${styles.mat}`}>
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20 lg:py-32">
+          <PresenceBoard />
+          <div className="max-w-md lg:order-last">
+            <h2 id="together" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
+              One board. Everyone at it.
+            </h2>
+            <p className="mt-5 leading-relaxed text-text-secondary">
+              Teammates see each other&apos;s cursors and every edit as it happens, the AI&apos;s included. Invite
+              people as editors or viewers; viewers can look, follow along and export, but the board stays as you
+              left it.
+            </p>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="border-t border-border-default">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-24">
-            <div>
-              <h2 className="text-2xl font-semibold tracking-[-0.02em]">How it&apos;s built</h2>
-              <p className="mt-4 max-w-lg leading-relaxed text-text-secondary">
-                Next.js and React Flow on the front end; Liveblocks keeps the canvas in sync as a CRDT. AI runs are
-                durable Trigger.dev jobs where Gemini plans changes as tool calls, which are validated against the
-                graph before anything is written. Postgres holds ownership and sharing; every route checks access first.
-              </p>
-            </div>
-            <div className="flex flex-col justify-end gap-3 lg:items-end">
-              <a href={`${REPO_URL}/blob/main/ARCHITECTURE.md`} className={secondaryCta}>
-                Read the architecture notes
-              </a>
-              <a href={REPO_URL} className="text-sm text-text-muted underline-offset-4 hover:text-text-primary hover:underline">
-                Source on GitHub
-              </a>
-            </div>
+      <section aria-labelledby="record" className="border-t border-border-default">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:py-32">
+          <div>
+            <h2 id="record" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
+              Every state kept. Every decision written up.
+            </h2>
+            <p className="mt-5 max-w-md leading-relaxed text-text-secondary">
+              The board autosaves while you work, and you can name the versions that matter. When the design
+              settles, generate a Markdown spec from the diagram and the conversation that shaped it, or export
+              the diagram as PNG, SVG or Mermaid.
+            </p>
+            <VersionLedger />
           </div>
-        </section>
-      </main>
+          <SpecSheet />
+        </div>
+      </section>
+
+      <section aria-labelledby="parts" className="border-t border-border-default">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-20 lg:py-28">
+          <div className="max-w-sm">
+            <h2 id="parts" className="font-display text-3xl font-semibold leading-tight">
+              Parts list
+            </h2>
+            <p className="mt-5 leading-relaxed text-text-secondary">
+              How it&apos;s built, for the curious. The architecture notes go further.
+            </p>
+            <a href={`${REPO_URL}/blob/main/ARCHITECTURE.md`} className={`mt-6 ${outlineBlock}`}>
+              Read the architecture notes
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+          <dl className={`text-sm ${styles.ledger}`}>
+            {PARTS.map(([part, detail]) => (
+              <div key={part} className="grid gap-1 py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
+                <dt className="font-medium text-text-primary">{part}</dt>
+                <dd className="leading-relaxed text-text-secondary">{detail}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className={`border-t border-border-default ${styles.mat}`}>
+        <div className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-24 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:py-28">
+          <p className="max-w-2xl font-display text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.05] text-balance">
+            Describe the first piece. The board will take it from there.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={startHref} className={paperBlock}>
+              Start a project
+            </Link>
+            {demoAvailable ? (
+              <Link href="/demo" className={outlineBlock}>
+                Open the live demo
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
       <footer className="border-t border-border-default">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-text-muted sm:px-8">
-          <span>Built by Aditya Khetawat</span>
-          <Link href={demoAvailable ? "/demo" : "/sign-up"} className="hover:text-text-primary">
-            {demoAvailable ? "Open the demo" : "Start a project"}
-          </Link>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-text-muted sm:px-8">
+          <span className="flex items-center gap-2.5">
+            <BrandGlyph className="h-5 w-5" />
+            Built by Aditya Khetawat
+          </span>
+          <a href={REPO_URL} className="hover:text-text-primary">
+            Source on GitHub
+          </a>
         </div>
       </footer>
     </div>
   )
 }
 
-function Capability({
-  title,
-  body,
-  reverse = false,
-  children,
-}: {
-  title: string
-  body: string
-  reverse?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
-      <div className={reverse ? "lg:order-2" : undefined}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">{title}</h2>
-        <p className="mt-4 max-w-md leading-relaxed text-text-secondary">{body}</p>
-      </div>
-      <div className={reverse ? "lg:order-1" : undefined}>{children}</div>
-    </div>
-  )
-}
+const PARTS: [string, string][] = [
+  ["Canvas", "React Flow on Next.js. Liveblocks keeps every board in sync as a CRDT, with presence, cursors and per-person undo."],
+  ["AI architect", "Gemini plans each change as tool calls in a durable Trigger.dev job. The plan is validated against the graph and laid out before anyone sees it."],
+  ["Proposals", "Changes to existing work are stored as a proposal and drawn as ghost pieces; applying one saves a version first and lands as a single undoable step."],
+  ["History", "Versions live in Postgres. The server reads the board itself, so a version can't be forged from the browser."],
+  ["Access", "Clerk sign-in. Owners, editors and viewers; viewers get a read-only realtime token, so the server enforces it, not just the UI."],
+  ["Output", "Markdown specs, plus PNG, editable vector SVG and Mermaid export, and Mermaid import."],
+]
 
 /* Fragments of the real interface, drawn statically. */
 
-function ArchitectFragment() {
+function ProposalBench() {
   return (
-    <div className="ml-auto flex max-w-md flex-col gap-3 rounded-3xl border border-border-default bg-bg-surface p-5" aria-hidden="true">
-      <p className="ml-10 rounded-2xl rounded-br-sm bg-accent-chat px-4 py-2.5 text-sm font-medium text-bg-base">
-        Put a Redis cache in front of the user database
-      </p>
-      <div className="flex gap-2">
-        <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-ai/15">
-          <Bot className="h-3 w-3 text-accent-ai-text" />
-        </span>
-        <p className="rounded-2xl rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-accent-ai-text">
-          Added Redis between the User Service and User DB, with a read-through path for cache misses.
+    <div className="relative" aria-hidden="true">
+      <div className={`overflow-hidden rounded-xl border border-border-default ${styles.mat}`}>
+        <div className="relative h-64 sm:h-72">
+          <Block className="left-[8%] top-[18%]" color={NODE_COLORS[1]} label="User Service" />
+          <Block className="left-[8%] top-[62%]" color={NODE_COLORS[0]} label="User DB" />
+          <div className="absolute left-[calc(8%+4.5rem)] top-[34%] h-[28%] w-px bg-text-primary/40" />
+          <div className="absolute left-[48%] top-[18%] translate-y-[-10px] rounded-lg px-5 py-3 text-sm font-medium opacity-90 outline-[1.5px] outline-offset-4 outline-diff-add [outline-style:solid] [filter:saturate(.45)_brightness(1.2)_drop-shadow(12px_22px_16px_rgba(0,0,0,.55))]" style={{ background: NODE_COLORS[4].fill, color: NODE_COLORS[4].text }}>
+            Redis cache
+          </div>
+          <div className="absolute left-[calc(8%+9.6rem)] top-[calc(18%+1.4rem)] h-px w-[calc(40%-9.6rem)] border-t border-dashed border-diff-add" />
+        </div>
+      </div>
+      <div className="relative -mt-14 ml-auto max-w-sm rounded-xl border border-accent-ai/40 bg-bg-elevated p-4 shadow-[var(--shadow-panel)] sm:-mr-4">
+        <p className="text-sm font-medium text-text-primary">Proposed changes</p>
+        <p className="mt-1 text-sm text-text-secondary">Put a Redis cache in front of the user database, with a read-through path for misses.</p>
+        <p className="mt-2 flex gap-3 text-xs">
+          <span className="text-diff-add">1 added</span>
+          <span className="text-text-secondary">2 links</span>
         </p>
+        <div className="mt-3 flex gap-2">
+          <span className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent-ai px-3 py-1.5 text-xs font-medium text-white">
+            <Check className="h-3.5 w-3.5" />
+            Apply changes
+          </span>
+          <span className="rounded-md border border-border-subtle px-3 py-1.5 text-xs text-text-secondary">Discard</span>
+        </div>
       </div>
-      <span className="flex items-center gap-1.5 self-end rounded-lg px-2.5 py-1 text-xs text-text-muted ring-1 ring-border-default">
-        <Undo2 className="h-3 w-3" />
-        Undo last AI change
-      </span>
     </div>
   )
 }
 
-function CursorsFragment() {
+function Block({ className, color, label }: { className: string; color: { fill: string; text: string }; label: string }) {
   return (
-    <div className="relative h-56 overflow-hidden rounded-3xl border border-border-default bg-bg-base [background-image:radial-gradient(var(--color-border-default)_1px,transparent_1px)] [background-size:20px_20px]" aria-hidden="true">
-      <div className="absolute left-[12%] top-[22%] rounded-xl border border-white/10 px-5 py-3 text-sm font-medium" style={{ background: NODE_COLORS[1].fill, color: NODE_COLORS[1].text }}>
-        Order Service
-      </div>
-      <div className="absolute bottom-[20%] right-[12%] rounded-xl border border-white/10 px-5 py-3 text-sm font-medium" style={{ background: NODE_COLORS[3].fill, color: NODE_COLORS[3].text }}>
-        Payments Queue
-      </div>
-      <Cursor className="left-[44%] top-[34%]" color={NODE_COLORS[7].text} name="Priya" />
-      <Cursor className="bottom-[34%] left-[30%]" color={NODE_COLORS[2].text} name="Marco" />
+    <div
+      className={`absolute rounded-lg border border-white/10 px-5 py-3 text-sm font-medium [filter:drop-shadow(5px_9px_8px_rgba(0,0,0,.5))] ${className}`}
+      style={{ background: color.fill, color: color.text }}
+    >
+      {label}
     </div>
   )
 }
 
-function Cursor({ className, color, name }: { className: string; color: string; name: string }) {
+function PresenceBoard() {
+  return (
+    <div className="relative h-72 overflow-hidden rounded-xl border border-border-default bg-bg-base/40 sm:h-80" aria-hidden="true">
+      <Block className="left-[10%] top-[16%]" color={NODE_COLORS[1]} label="Order Service" />
+      <Block className="left-[52%] top-[44%]" color={NODE_COLORS[3]} label="Payments Queue" />
+      <Block className="left-[18%] top-[66%]" color={NODE_COLORS[7]} label="Orders DB" />
+      <Cursor className="left-[38%] top-[30%]" color={NODE_COLORS[7].text} name="Priya" />
+      <Cursor className="left-[70%] top-[70%]" color={NODE_COLORS[2].text} name="Marco" />
+      <Cursor className="left-[30%] top-[52%]" color="var(--color-accent-ai-text)" name="ArchFlow AI" thinking />
+    </div>
+  )
+}
+
+function Cursor({ className, color, name, thinking = false }: { className: string; color: string; name: string; thinking?: boolean }) {
   return (
     <div className={`absolute ${className}`}>
       <svg width="16" height="20" viewBox="0 0 16 20" fill="none">
-        <path d="M1 1L14 8.5L8 10.5L5.5 17L1 1Z" fill={color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M1 1L14 8.5L8 10.5L5.5 17L1 1Z" style={{ fill: color }} stroke="var(--color-bg-base)" strokeWidth="1.5" strokeLinejoin="round" />
       </svg>
-      <span className="mt-0.5 inline-block rounded px-1.5 py-0.5 text-xs font-medium text-bg-base" style={{ background: color }}>
+      <span className="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-bg-base" style={{ background: color }}>
         {name}
+        {thinking ? <span className="text-[10px] opacity-75">thinking</span> : null}
       </span>
     </div>
   )
 }
 
-function SpecFragment() {
+function VersionLedger() {
+  const rows: [string, string, string][] = [
+    ["Before AI: add a Redis cache", "14:32", "ArchFlow AI"],
+    ["Launch review", "14:05", "Priya"],
+    ["Autosave", "13:51", ""],
+  ]
   return (
-    <div className="ml-auto max-w-md rounded-3xl border border-border-default bg-bg-surface" aria-hidden="true">
-      <div className="flex items-center gap-2 border-b border-border-default px-5 py-3 text-sm text-text-muted">
-        <FileText className="h-4 w-4" />
-        Technical spec
-      </div>
-      <div className="space-y-3 px-5 py-4 text-sm leading-relaxed">
-        <p className="font-semibold text-text-primary">Data flow</p>
-        <p className="text-text-secondary">
-          Reads hit Redis first. On a miss, the Redirect Service loads the mapping from PostgreSQL and repopulates the
-          cache with a 24-hour TTL.
-        </p>
-        <p className="font-semibold text-text-primary">Key considerations</p>
-        <ul className="list-disc space-y-1 pl-4 text-text-secondary">
-          <li>Short codes are generated server-side to avoid collisions.</li>
-          <li>Click events are published asynchronously, off the redirect path.</li>
-        </ul>
+    <div className="mt-10 max-w-md rounded-xl border border-border-default bg-bg-surface" aria-hidden="true">
+      <p className="border-b border-border-default px-4 py-3 text-sm font-medium text-text-primary">Version history</p>
+      <ul className={`px-4 ${styles.ledger}`}>
+        {rows.map(([label, time, who]) => (
+          <li key={label} className="flex items-baseline gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1 truncate text-text-primary">{label}</span>
+            {who ? <span className="text-xs text-text-muted">{who}</span> : null}
+            <span className="text-xs tabular-nums text-text-muted">{time}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex items-center gap-1.5 border-t border-border-default px-4 py-2.5 text-xs text-text-muted">
+        <Undo2 className="h-3 w-3" />
+        Restore any version for everyone, then undo it if you change your mind.
+      </p>
+    </div>
+  )
+}
+
+function SpecSheet() {
+  return (
+    <div className="relative lg:pt-6" aria-hidden="true">
+      <div className={`relative rotate-[0.6deg] rounded-sm px-7 pb-8 pt-9 ${styles.sheet}`}>
+        <span className={`absolute left-1/2 top-3 h-3 w-3 -translate-x-1/2 rounded-full ${styles.pin}`} />
+        <p className="font-display text-lg font-semibold">URL Shortener Technical Specification</p>
+        <p className={`mt-1 text-xs ${styles.sheetMeta}`}>url-shortener-spec-2026-12-01-1405.md</p>
+        <div className="mt-5 space-y-3 text-sm leading-relaxed">
+          <p className="font-semibold">Data flow</p>
+          <p className={styles.sheetBody}>
+            Reads hit Redis first. On a miss, the Redirect Service loads the mapping from PostgreSQL and repopulates
+            the cache with a 24-hour TTL.
+          </p>
+          <p className="font-semibold">Key considerations</p>
+          <ul className={`list-disc space-y-1 pl-4 ${styles.sheetBody}`}>
+            <li>Short codes are generated server-side to avoid collisions.</li>
+            <li>Click events are published asynchronously, off the redirect path.</li>
+          </ul>
+        </div>
       </div>
     </div>
   )

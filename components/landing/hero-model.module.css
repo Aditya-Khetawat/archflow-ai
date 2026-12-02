@@ -1,0 +1,166 @@
+.model {
+  position: relative;
+  margin: 0;
+}
+
+/* Blocks are set down onto the board: a short drop with an exponential ease-out. */
+.place {
+  opacity: 0;
+  transform: translateY(-10px);
+  transform-box: fill-box;
+  animation: place 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.type {
+  clip-path: inset(0 100% 0 0);
+  animation: type 820ms steps(42, end) forwards;
+}
+
+/* The proposal sequence: appear hovering at 2.8s, set at 4.6s. */
+.proposal {
+  opacity: 0;
+  animation: fade-in 500ms cubic-bezier(0.16, 1, 0.3, 1) 2.8s forwards;
+}
+
+.piece {
+  transform: translateY(-14px);
+  transform-box: fill-box;
+  animation: settle 520ms cubic-bezier(0.34, 1.3, 0.64, 1) 4.6s forwards;
+}
+
+.acrylic {
+  opacity: 0.62;
+  filter: saturate(0.4) brightness(1.25);
+  animation: solidify 420ms ease-out 4.6s forwards;
+}
+
+.castShadow {
+  opacity: 0.25;
+  transform: translate(12px, 10px) scale(1.15);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shadow-set 520ms cubic-bezier(0.16, 1, 0.3, 1) 4.6s forwards;
+}
+
+.proposedEdge {
+  stroke: var(--color-diff-add);
+  stroke-dasharray: 5 5;
+  animation: edge-set 300ms ease-out 4.7s forwards;
+}
+
+.tagApplied {
+  opacity: 0;
+  animation: fade-in 260ms ease-out 4.75s forwards;
+}
+
+.tagProposed {
+  animation: fade-out 200ms ease-out 4.6s forwards;
+}
+
+.tag {
+  animation: tag-out 400ms ease-out 6.2s forwards;
+}
+
+@keyframes place {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes type {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes settle {
+  to {
+    transform: none;
+  }
+}
+@keyframes solidify {
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+@keyframes shadow-set {
+  to {
+    opacity: 0.45;
+    transform: translate(4px, 2px) scale(0.92);
+  }
+}
+@keyframes edge-set {
+  to {
+    stroke: rgba(238, 234, 225, 0.42);
+    stroke-dasharray: none;
+  }
+}
+@keyframes tag-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place,
+  .draw,
+  .type,
+  .proposal,
+  .piece,
+  .acrylic,
+  .castShadow,
+  .proposedEdge,
+  .tag,
+  .tagApplied,
+  .tagProposed {
+    animation: none;
+  }
+  .place,
+  .proposal,
+  .acrylic {
+    opacity: 1;
+    filter: none;
+  }
+  .place,
+  .piece {
+    transform: none;
+  }
+  .draw {
+    stroke-dashoffset: 0;
+  }
+  .type {
+    clip-path: none;
+  }
+  .castShadow {
+    opacity: 0.45;
+    transform: translate(4px, 2px) scale(0.92);
+  }
+  .proposedEdge {
+    stroke: rgba(238, 234, 225, 0.42);
+    stroke-dasharray: none;
+  }
+  .tag {
+    opacity: 0;
+  }
+}

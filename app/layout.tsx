@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Archivo, Geist, Geist_Mono } from "next/font/google"
 import { ClerkProvider } from "@clerk/nextjs"
 import { dark } from "@clerk/ui/themes"
 import "./globals.css"
@@ -8,6 +8,13 @@ import { Toaster } from "@/components/ui/toaster"
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+})
+
+// Display lettering: Archivo at expanded widths, like the stamped labels on a model.
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  axes: ["wdth"],
 })
 
 const geistMono = Geist_Mono({
@@ -41,7 +48,7 @@ export default function RootLayout({
       appearance={{
         theme: dark,
         variables: {
-          colorBackground: "var(--color-bg-base)",
+          colorBackground: "var(--color-bg-surface)",
           colorNeutral: "var(--color-text-primary)",
           colorPrimary: "var(--color-accent-primary)",
           colorPrimaryForeground: "var(--color-bg-base)",
@@ -58,7 +65,7 @@ export default function RootLayout({
     >
       <html
         lang="en"
-        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable} h-full antialiased`}
       >
         <body className="min-h-full flex flex-col">
           {children}

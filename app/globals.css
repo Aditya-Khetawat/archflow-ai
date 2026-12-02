@@ -5,34 +5,46 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-bg-base: #080809;
-  --color-bg-surface: #111114;
-  --color-bg-elevated: #18181c;
-  --color-bg-subtle: #1e1e23;
-  --color-border-default: #2a2a30;
-  --color-border-subtle: #3a3a42;
-  --color-text-primary: #f0f0f4;
-  --color-text-secondary: #c0c0cc;
-  --color-text-muted: #9090a0;
-  --color-text-faint: #808090;
-  --color-accent-primary: #00c8d4;
-  --color-accent-primary-dim: rgba(0, 200, 212, 0.12);
-  --color-accent-ai: #6457f9;
-  --color-accent-ai-text: #8b82ff;
-  --color-state-error: #ff4d4f;
-  --color-state-success: #34d399;
-  --color-state-warning: #fbbf24;
+  /* Model studio at night: a graphite cutting mat, museum-board paper, basswood,
+     frosted acrylic for the AI's unbuilt pieces, and one warm lamp. */
+  --color-bg-base: #0e100f;
+  --color-bg-surface: #141715;
+  --color-bg-elevated: #1a1e1b;
+  --color-bg-subtle: #222723;
+  --color-border-default: #2a302c;
+  --color-border-subtle: #3a413c;
+  --color-text-primary: #eeeae1;
+  --color-text-secondary: #c9c5bb;
+  --color-text-muted: #a5a297;
+  --color-text-faint: #918e83;
+  /* Museum board: primary actions are solid paper blocks */
+  --color-accent-primary: #eeeae1;
+  --color-accent-primary-dim: rgba(238, 234, 225, 0.08);
+  /* Basswood: tags, your own messages, selection */
+  --color-accent-wood: #c9a774;
+  /* Acrylic: everything the AI does, and only that */
+  --color-accent-ai: #3b7486;
+  --color-accent-ai-text: #9fd3e2;
+  --color-lamp: #f3c37a;
+  --color-state-error: #e8705f;
+  --color-state-success: #86c79a;
+  --color-state-warning: #e9b45c;
   /* Your own messages and the chat Send button */
-  --color-accent-chat: #62c073;
-  /* AI change preview: added, changed, removed */
-  --color-diff-add: #62c073;
-  --color-diff-change: #ff990a;
-  --color-diff-remove: #ff6166;
+  --color-accent-chat: #c9a774;
+  /* AI change preview: added (acrylic), changed (lamp), removed (brick) */
+  --color-diff-add: #8fd0e2;
+  --color-diff-change: #e9b45c;
+  --color-diff-remove: #e8705f;
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
   --font-heading: var(--font-geist-sans);
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-archivo), var(--font-geist-sans);
+
+  /* Raking light from a lamp at the top left */
+  --shadow-block: 0 1px 0 rgba(238, 234, 225, 0.04) inset, 0 10px 24px -10px rgba(0, 0, 0, 0.7);
+  --shadow-panel: 0 1px 0 rgba(238, 234, 225, 0.05) inset, 0 24px 48px -16px rgba(0, 0, 0, 0.75);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -83,73 +95,136 @@
   body {
     background-color: var(--color-bg-base);
     color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
   }
   html {
     @apply font-sans;
+    color-scheme: dark;
+    scrollbar-color: var(--color-border-subtle) transparent;
   }
+  ::selection {
+    background: rgba(201, 167, 116, 0.38);
+    color: var(--color-text-primary);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-accent-wood);
+  }
+  :focus-visible {
+    outline-color: var(--color-text-primary);
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  * {
+    scrollbar-width: thin;
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  letter-spacing: -0.02em;
+}
+
+/* Lettering stamped on a model label: expanded caps, used sparingly for names. */
+@utility label-stamp {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* Dark-only theme — no light mode. All variables default to dark values. */
 :root {
-  --background: #080809;
-  --foreground: #f0f0f4;
-  --card: #111114;
-  --card-foreground: #f0f0f4;
-  --popover: #18181c;
-  --popover-foreground: #f0f0f4;
-  --primary: #00c8d4;
-  --primary-foreground: #080809;
-  --secondary: #18181c;
-  --secondary-foreground: #f0f0f4;
-  --muted: #1e1e23;
-  --muted-foreground: #808090;
-  --accent: #1e1e23;
-  --accent-foreground: #f0f0f4;
-  --destructive: #ff4d4f;
-  --border: #2a2a30;
-  --input: #2a2a30;
-  --ring: #00c8d4;
-  --radius: 0.75rem;
-  --chart-1: #00c8d4;
-  --chart-2: #6457f9;
-  --chart-3: #34d399;
-  --chart-4: #fbbf24;
-  --chart-5: #ff4d4f;
-  --sidebar: #111114;
-  --sidebar-foreground: #f0f0f4;
-  --sidebar-primary: #00c8d4;
-  --sidebar-primary-foreground: #080809;
-  --sidebar-accent: #1e1e23;
-  --sidebar-accent-foreground: #f0f0f4;
-  --sidebar-border: #2a2a30;
-  --sidebar-ring: #00c8d4;
+  --background: #0e100f;
+  --foreground: #eeeae1;
+  --card: #141715;
+  --card-foreground: #eeeae1;
+  --popover: #1a1e1b;
+  --popover-foreground: #eeeae1;
+  --primary: #eeeae1;
+  --primary-foreground: #0e100f;
+  --secondary: #1a1e1b;
+  --secondary-foreground: #eeeae1;
+  --muted: #222723;
+  --muted-foreground: #a5a297;
+  --accent: #222723;
+  --accent-foreground: #eeeae1;
+  --destructive: #e8705f;
+  --border: #2a302c;
+  --input: #3a413c;
+  --ring: #c9a774;
+  --radius: 0.5rem;
+  --chart-1: #eeeae1;
+  --chart-2: #9fd3e2;
+  --chart-3: #86c79a;
+  --chart-4: #e9b45c;
+  --chart-5: #e8705f;
+  --sidebar: #141715;
+  --sidebar-foreground: #eeeae1;
+  --sidebar-primary: #eeeae1;
+  --sidebar-primary-foreground: #0e100f;
+  --sidebar-accent: #222723;
+  --sidebar-accent-foreground: #eeeae1;
+  --sidebar-border: #2a302c;
+  --sidebar-ring: #c9a774;
 }
 
-/* Pending AI proposal (components/editor/canvas/canvas-editor.tsx) */
+/* Every block on the baseboard casts a soft shadow from the lamp (top left). */
+.react-flow__node-canvasNode {
+  filter: drop-shadow(5px 9px 9px rgba(0, 0, 0, 0.5));
+  transition: filter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.react-flow__node-canvasNode.selected {
+  filter: drop-shadow(7px 14px 14px rgba(0, 0, 0, 0.55));
+}
+
+/* Pending AI proposal (components/editor/canvas/canvas-editor.tsx).
+   Unbuilt pieces are frosted acrylic held above the board; Apply sets them down. */
 .react-flow__node.ai-add,
 .react-flow__node.ai-change,
 .react-flow__node.ai-remove {
-  outline-offset: 4px;
-  border-radius: 14px;
+  outline-offset: 5px;
+  border-radius: 12px;
 }
 .react-flow__node.ai-add {
-  outline: 2px dashed var(--color-diff-add);
-  opacity: 0.9;
+  outline: 1.5px solid var(--color-diff-add);
+  opacity: 0.86;
   pointer-events: none;
+  translate: 0 -6px;
+  filter: saturate(0.45) brightness(1.18) drop-shadow(12px 24px 18px rgba(0, 0, 0, 0.5));
+  animation: acrylic-hover 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 .react-flow__node.ai-change {
-  outline: 2px solid var(--color-diff-change);
+  outline: 1.5px solid var(--color-diff-change);
 }
 .react-flow__node.ai-remove {
-  outline: 2px dashed var(--color-diff-remove);
-  opacity: 0.4;
+  outline: 1.5px dashed var(--color-diff-remove);
+  opacity: 0.35;
+  filter: grayscale(0.6);
 }
 .react-flow__edge.ai-add .react-flow__edge-path {
   stroke: var(--color-diff-add) !important;
-  stroke-dasharray: 6 4;
+  stroke-dasharray: 5 5;
 }
 .react-flow__edge.ai-remove .react-flow__edge-path {
   stroke: var(--color-diff-remove) !important;
-  stroke-dasharray: 6 4;
+  stroke-dasharray: 5 5;
   opacity: 0.5;
+}
+@keyframes acrylic-hover {
+  0%,
+  100% {
+    translate: 0 -5px;
+  }
+  50% {
+    translate: 0 -9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.ai-add {
+    animation: none;
+  }
 }
