@@ -66,8 +66,8 @@ export function MessageInput({ value, onChange, onSubmit, placeholder, busy = fa
             disabled={!canSend}
             className={
               accent === "ai"
-                ? "h-7 gap-1.5 rounded-lg bg-accent-chat px-3 text-xs text-bg-base hover:opacity-90 disabled:bg-accent-ai disabled:opacity-40"
-                : "h-7 gap-1.5 rounded-lg bg-accent-ai px-3 text-xs text-white hover:bg-accent-ai/80 disabled:opacity-40"
+                ? "h-7 gap-1.5 rounded-md bg-accent-primary px-3 text-xs text-bg-base hover:bg-accent-primary/90 disabled:opacity-40"
+                : "h-7 gap-1.5 rounded-md bg-accent-chat px-3 text-xs text-bg-base hover:opacity-90 disabled:opacity-40"
             }
           >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}

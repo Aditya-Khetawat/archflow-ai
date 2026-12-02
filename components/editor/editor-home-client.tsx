@@ -34,7 +34,7 @@ export function EditorHomeClient({ ownedProjects, sharedProjects }: EditorHomeCl
         onRename={actions.openRename}
         onDelete={actions.openDelete}
       />
-      <main className={`flex flex-1 items-center justify-center overflow-hidden ${styles.mat}`}>
+      <main className={`flex flex-1 items-center justify-center overflow-hidden ${styles.matLit}`}>
         <div className="flex max-w-md flex-col items-center gap-6 px-4 text-center">
           <BrandGlyph className="h-14 w-14" />
           <div className="flex flex-col gap-2">

@@ -207,7 +207,7 @@ export function CanvasNodeComponent({ id, data, selected }: NodeProps<CanvasNode
 
       {isSvg ? (
         <>
-          <div className="absolute inset-0">
+          <div className="node-shape absolute inset-0">
             {shape === "diamond" && <DiamondShape fill={fill} stroke={stroke} />}
             {shape === "hexagon" && <HexagonShape fill={fill} stroke={stroke} />}
             {shape === "cylinder" && <CylinderShape fill={fill} stroke={stroke} />}
@@ -223,7 +223,7 @@ export function CanvasNodeComponent({ id, data, selected }: NodeProps<CanvasNode
             width: "100%",
             height: "100%",
           }}
-          className="flex items-center justify-center"
+          className="node-body flex items-center justify-center"
         >
           {labelContent}
         </div>

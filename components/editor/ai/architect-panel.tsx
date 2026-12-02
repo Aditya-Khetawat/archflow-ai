@@ -117,7 +117,7 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
                   <button
                     key={prompt}
                     onClick={() => setInput(prompt)}
-                    className="w-full rounded-md border border-accent-ai/40 bg-accent-ai/10 px-3.5 py-2.5 text-left text-xs text-accent-ai-text transition-colors hover:border-diff-add/60 hover:bg-accent-ai/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-diff-add"
+                    className="w-full rounded-md border border-border-default bg-bg-base/60 px-3.5 py-2.5 text-left text-xs text-text-secondary transition-colors hover:border-border-subtle hover:bg-bg-elevated hover:text-text-primary"
                   >
                     {prompt}
                   </button>
@@ -129,10 +129,10 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
               {messages.map((m) =>
                 m.role === "assistant" ? (
                   <li key={m.id} className="flex justify-start gap-2">
-                    <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-ai/15">
-                      <Bot className="h-3 w-3 text-accent-ai-text" aria-hidden="true" />
+                    <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border-default bg-bg-base">
+                      <Bot className="h-3 w-3 text-text-muted" aria-hidden="true" />
                     </span>
-                    <p className="max-w-[85%] rounded-lg rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-accent-ai-text">
+                    <p className="max-w-[85%] rounded-lg rounded-bl-sm border border-border-subtle bg-bg-elevated px-4 py-2.5 text-sm text-text-primary">
                       {m.content}
                     </p>
                   </li>
@@ -151,7 +151,7 @@ export function ArchitectPanel({ roomId, projectId }: { roomId: string; projectI
       </ScrollArea>
 
       {busy && statusText && (
-        <div role="status" className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-accent-ai/20 bg-accent-ai/10 px-3 py-2 text-xs text-accent-ai-text">
+        <div role="status" className="mx-3 mb-2 flex items-center gap-2 rounded-lg border border-border-default bg-bg-elevated px-3 py-2 text-xs text-text-secondary">
           <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
           <span className="truncate">{statusText}</span>
         </div>

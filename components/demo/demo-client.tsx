@@ -93,8 +93,8 @@ function DesignConversation() {
             </li>
           ) : (
             <li key={m.createdAt} className="flex gap-2">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-ai/15">
-                <Bot className="h-3 w-3 text-accent-ai-text" aria-hidden="true" />
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border-default bg-bg-base">
+                <Bot className="h-3 w-3 text-text-muted" aria-hidden="true" />
               </span>
               <p className="text-sm leading-relaxed text-text-secondary">{m.content}</p>
             </li>
@@ -102,7 +102,7 @@ function DesignConversation() {
         )}
       </ol>
       <div className="border-t border-border-default p-4">
-        <Link href="/sign-up" className="block rounded-xl bg-accent-ai px-4 py-2.5 text-center text-sm font-medium text-white transition-opacity hover:opacity-90">
+        <Link href="/sign-up" className="block rounded-md bg-accent-primary px-4 py-2.5 text-center text-sm font-semibold text-bg-base shadow-[var(--shadow-block)] transition-colors hover:bg-accent-primary/90">
           Design your own system
         </Link>
       </div>

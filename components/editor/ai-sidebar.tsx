@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Bot, X } from "lucide-react"
+import { X } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { ArchitectPanel } from "@/components/editor/ai/architect-panel"
@@ -16,7 +16,7 @@ interface AiSidebarProps {
 }
 
 const TAB_CLASS =
-  "rounded-lg px-3 py-1.5 text-xs font-medium data-active:bg-accent-ai data-active:text-white data-active:shadow-none"
+  "rounded-lg px-3 py-1.5 text-xs font-medium data-active:bg-accent-primary data-active:text-bg-base data-active:shadow-none"
 
 export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps) {
   const [tab, setTab] = useState("architect")
@@ -32,13 +32,7 @@ export function AiSidebar({ isOpen, onClose, roomId, projectId }: AiSidebarProps
     >
       <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-default md:hidden" />
       <div className="flex shrink-0 items-center gap-3 border-b border-border-default px-5 py-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent-ai/15">
-          <Bot className="h-4 w-4 text-accent-ai-text" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-text-primary">AI Workspace</p>
-          <p className="text-xs text-text-muted">Collaborate with ArchFlow AI</p>
-        </div>
+        <h2 className="label-stamp min-w-0 flex-1 text-xs text-text-secondary">AI workspace</h2>
         <button
           onClick={onClose}
           aria-label="Close AI workspace"

@@ -103,7 +103,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       {activeRun && <RunTracker run={activeRun} onFinished={onFinished} />}
 
-      {viewOnly ? <ViewOnlyNote className="" /> : <Button onClick={generate} disabled={generating} className="w-full rounded-xl bg-accent-ai text-white hover:bg-accent-ai/80 disabled:opacity-60">
+      {viewOnly ? <ViewOnlyNote className="" /> : <Button onClick={generate} disabled={generating} className="w-full disabled:opacity-60">
         {generating ? (
           <>
             <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />

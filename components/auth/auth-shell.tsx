@@ -6,7 +6,7 @@ import styles from "@/components/landing/landing.module.css"
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh bg-bg-base">
-      <div className={`hidden w-[55%] flex-col border-r border-border-default lg:flex ${styles.mat}`}>
+      <div className={`hidden w-[55%] flex-col border-r border-border-default lg:flex ${styles.matLit}`}>
         <div className="px-12 pt-10">
           <BrandMark />
         </div>

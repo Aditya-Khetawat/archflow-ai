@@ -16,7 +16,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
   const startHref = "/sign-up"
   return (
     <div className="min-h-dvh bg-bg-base text-text-primary">
-      <div className={styles.mat}>
+      <div className={styles.matLit}>
         <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
           <BrandMark />
           <nav aria-label="Main" className="flex items-center gap-1">
@@ -38,7 +38,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
         </header>
 
         <main>
-          <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:pb-28 lg:pt-14">
+          <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-14 pt-6 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:pb-16 lg:pt-10">
             <div className="max-w-xl">
               <h1 className="font-display text-[clamp(2.4rem,4vw,3.5rem)] font-semibold leading-[1.04] text-balance">
                 Design system architecture by describing it.
@@ -73,7 +73,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
       </div>
 
       <section aria-labelledby="propose" className="border-t border-border-default">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:py-32">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:py-20">
           <div className="max-w-md">
             <h2 id="propose" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
               The AI proposes. You set it down.
@@ -92,7 +92,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
       </section>
 
       <section aria-labelledby="together" className={`border-t border-border-default ${styles.mat}`}>
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20 lg:py-32">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 lg:py-20">
           <PresenceBoard />
           <div className="max-w-md lg:order-last">
             <h2 id="together" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
@@ -108,7 +108,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
       </section>
 
       <section aria-labelledby="record" className="border-t border-border-default">
-        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:py-32">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:py-20">
           <div>
             <h2 id="record" className="font-display text-3xl font-semibold leading-tight sm:text-[2.5rem]">
               Every state kept. Every decision written up.
@@ -125,7 +125,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
       </section>
 
       <section aria-labelledby="parts" className="border-t border-border-default">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-20 lg:py-28">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-16 lg:py-20">
           <div className="max-w-sm">
             <h2 id="parts" className="font-display text-3xl font-semibold leading-tight">
               Parts list
@@ -150,7 +150,7 @@ export function LandingPage({ demoAvailable }: { demoAvailable: boolean }) {
       </section>
 
       <section className={`border-t border-border-default ${styles.mat}`}>
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-24 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:py-28">
+        <div className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-16 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:py-20">
           <p className="max-w-2xl font-display text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.05] text-balance">
             Describe the first piece. The board will take it from there.
           </p>
@@ -198,16 +198,16 @@ function ProposalBench() {
     <div className="relative" aria-hidden="true">
       <div className={`overflow-hidden rounded-xl border border-border-default ${styles.mat}`}>
         <div className="relative h-64 sm:h-72">
-          <Block className="left-[8%] top-[18%]" color={NODE_COLORS[1]} label="User Service" />
-          <Block className="left-[8%] top-[62%]" color={NODE_COLORS[0]} label="User DB" />
-          <div className="absolute left-[calc(8%+4.5rem)] top-[34%] h-[28%] w-px bg-text-primary/40" />
-          <div className="absolute left-[48%] top-[18%] translate-y-[-10px] rounded-lg px-5 py-3 text-sm font-medium opacity-90 outline-[1.5px] outline-offset-4 outline-diff-add [outline-style:solid] [filter:saturate(.45)_brightness(1.2)_drop-shadow(12px_22px_16px_rgba(0,0,0,.55))]" style={{ background: NODE_COLORS[4].fill, color: NODE_COLORS[4].text }}>
+          <Block className="left-[8%] top-[18%] w-[8.75rem] text-center" color={NODE_COLORS[1]} label="User Service" />
+          <Block className="left-[8%] top-[62%] w-[8.75rem] text-center" color={NODE_COLORS[0]} label="User DB" />
+          <div className="absolute left-[calc(8%+4.375rem)] top-[34%] h-[28%] w-px bg-text-primary/40" />
+          <div className="absolute right-[6%] top-[18%] w-[7.75rem] translate-y-[-10px] rounded-lg text-center sm:right-[14%] border border-diff-add bg-diff-add/15 px-5 py-3 text-sm font-medium shadow-[inset_1px_1px_0_rgba(255,255,255,.28)] backdrop-blur-[3px] [filter:drop-shadow(12px_22px_14px_rgba(0,0,0,.42))]" style={{ color: NODE_COLORS[4].text }}>
             Redis cache
           </div>
-          <div className="absolute left-[calc(8%+9.6rem)] top-[calc(18%+1.4rem)] h-px w-[calc(40%-9.6rem)] border-t border-dashed border-diff-add" />
+          <div className="absolute left-[calc(8%+8.75rem)] right-[calc(6%+7.75rem)] top-[calc(18%+1.4rem-5px)] h-px border-t border-dashed border-diff-add sm:right-[calc(14%+7.75rem)]" />
         </div>
       </div>
-      <div className="relative -mt-14 ml-auto max-w-sm rounded-xl border border-accent-ai/40 bg-bg-elevated p-4 shadow-[var(--shadow-panel)] sm:-mr-4">
+      <div className="relative mt-3 ml-auto max-w-sm rounded-xl sm:-mt-14 border border-diff-add/45 bg-bg-elevated p-4 shadow-[var(--shadow-panel)] sm:-mr-4">
         <p className="text-sm font-medium text-text-primary">Proposed changes</p>
         <p className="mt-1 text-sm text-text-secondary">Put a Redis cache in front of the user database, with a read-through path for misses.</p>
         <p className="mt-2 flex gap-3 text-xs">
@@ -215,7 +215,7 @@ function ProposalBench() {
           <span className="text-text-secondary">2 links</span>
         </p>
         <div className="mt-3 flex gap-2">
-          <span className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent-ai px-3 py-1.5 text-xs font-medium text-white">
+          <span className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent-primary px-3 py-1.5 text-xs font-semibold text-bg-base">
             <Check className="h-3.5 w-3.5" />
             Apply changes
           </span>
@@ -245,7 +245,7 @@ function PresenceBoard() {
       <Block className="left-[18%] top-[66%]" color={NODE_COLORS[7]} label="Orders DB" />
       <Cursor className="left-[38%] top-[30%]" color={NODE_COLORS[7].text} name="Priya" />
       <Cursor className="left-[70%] top-[70%]" color={NODE_COLORS[2].text} name="Marco" />
-      <Cursor className="left-[30%] top-[52%]" color="var(--color-accent-ai-text)" name="ArchFlow AI" thinking />
+      <Cursor className="left-[30%] top-[52%]" color="var(--color-text-primary)" name="ArchFlow AI" thinking />
     </div>
   )
 }

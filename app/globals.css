@@ -22,7 +22,7 @@
   --color-accent-primary-dim: rgba(238, 234, 225, 0.08);
   /* Basswood: tags, your own messages, selection */
   --color-accent-wood: #c9a774;
-  /* Acrylic: everything the AI does, and only that */
+  /* Acrylic: the AI's unbuilt proposals, and nowhere else */
   --color-accent-ai: #3b7486;
   --color-accent-ai-text: #9fd3e2;
   --color-lamp: #f3c37a;
@@ -190,12 +190,23 @@
   border-radius: 12px;
 }
 .react-flow__node.ai-add {
-  outline: 1.5px solid var(--color-diff-add);
-  opacity: 0.86;
   pointer-events: none;
   translate: 0 -6px;
-  filter: saturate(0.45) brightness(1.18) drop-shadow(12px 24px 18px rgba(0, 0, 0, 0.5));
-  animation: acrylic-hover 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  filter: drop-shadow(12px 22px 14px rgba(0, 0, 0, 0.42));
+}
+/* Clear cut sheet: the mat shows through, softened; the piece keeps only its label colour. */
+.react-flow__node.ai-add .node-body {
+  background: color-mix(in srgb, var(--color-diff-add) 13%, transparent) !important;
+  border-color: var(--color-diff-add) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(3px) saturate(0.6);
+}
+.react-flow__node.ai-add .node-shape :is(polygon, rect, ellipse, path) {
+  fill: color-mix(in srgb, var(--color-diff-add) 13%, transparent);
+  stroke: var(--color-diff-add);
+}
+.react-flow__node.ai-add .node-shape line {
+  stroke: var(--color-diff-add);
 }
 .react-flow__node.ai-change {
   outline: 1.5px solid var(--color-diff-change);
@@ -213,18 +224,4 @@
   stroke: var(--color-diff-remove) !important;
   stroke-dasharray: 5 5;
   opacity: 0.5;
-}
-@keyframes acrylic-hover {
-  0%,
-  100% {
-    translate: 0 -5px;
-  }
-  50% {
-    translate: 0 -9px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .react-flow__node.ai-add {
-    animation: none;
-  }
 }

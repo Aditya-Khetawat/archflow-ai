@@ -61,7 +61,7 @@ export function ProposalCard({ projectId }: { projectId: string }) {
   return (
     <section
       aria-label="Proposed AI changes"
-      className="mx-3 mb-2 rounded-xl border border-accent-ai/30 bg-accent-ai/10 px-3 py-2.5"
+      className="mx-3 mb-2 rounded-lg border border-diff-add/45 bg-bg-elevated px-3 py-2.5"
     >
       <p className="text-xs font-medium text-text-primary">Proposed changes</p>
       <p className="mt-1 line-clamp-3 text-xs text-text-secondary">
@@ -85,7 +85,7 @@ export function ProposalCard({ projectId }: { projectId: string }) {
         <p className="mt-2 text-xs text-text-muted">An editor can apply or discard these changes.</p>
       ) : (
         <div className="mt-2.5 flex gap-2">
-          <Button size="sm" className="h-7 flex-1 bg-accent-ai text-xs text-white hover:bg-accent-ai/80" onClick={onApply} disabled={applying || !actions}>
+          <Button size="sm" className="h-7 flex-1 text-xs" onClick={onApply} disabled={applying || !actions}>
             {applying ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
             Apply changes
           </Button>

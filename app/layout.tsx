@@ -61,6 +61,18 @@ export default function RootLayout({
           borderRadius: "var(--radius)",
           fontFamily: "var(--font-geist-sans)",
         },
+        elements: {
+          headerTitle: { fontFamily: "var(--font-display)", fontStretch: "118%", letterSpacing: "-0.02em" },
+          cardBox: { boxShadow: "var(--shadow-panel)", border: "1px solid var(--color-border-default)" },
+        },
+      }}
+      localization={{
+        signIn: {
+          start: { title: "Sign in to ArchFlow AI", subtitle: "Pick up your boards where you left them." },
+        },
+        signUp: {
+          start: { title: "Create your ArchFlow AI account", subtitle: "Your first board is one prompt away." },
+        },
       }}
     >
       <html

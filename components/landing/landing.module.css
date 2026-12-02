@@ -1,6 +1,18 @@
-/* The baseboard: a graphite cutting mat under one warm lamp. */
-.mat {
+/* The baseboard: a graphite cutting mat ruled at 24/120, the same rule as the editor canvas. */
+.mat,
+.matLit {
   background-color: var(--color-bg-base);
+  background-image:
+    linear-gradient(rgba(238, 234, 225, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 234, 225, 0.06) 1px, transparent 1px),
+    linear-gradient(rgba(238, 234, 225, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(238, 234, 225, 0.025) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+}
+
+/* The one lamp, top left: only the first board on a page is lit. */
+.matLit {
   background-image:
     radial-gradient(ellipse 70% 60% at 12% -10%, rgba(243, 195, 122, 0.11), transparent 60%),
     linear-gradient(rgba(238, 234, 225, 0.06) 1px, transparent 1px),
@@ -18,9 +30,10 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 10px 18px 32px -14px rgba(0, 0, 0, 0.8);
 }
 
+/* A flat basswood pin with one hard cast shadow from the lamp. */
 .pin {
-  background: radial-gradient(circle at 35% 35%, #f4d9a8, #b98a45 60%, #6d4f22);
-  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6);
+  background: var(--color-accent-wood);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.4);
 }
 
 /* Rows ruled like a model shop's ledger. */
