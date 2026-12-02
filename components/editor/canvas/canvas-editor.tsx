@@ -106,18 +106,19 @@ export function CanvasEditor({ projectId, pendingTemplate, onTemplateImported, r
     return () => clearTimeout(timer)
   }, [latestSnapshotAt, fitToVisibleArea])
 
-  // Frame the diagram between the side panels when the project first opens. "Done" is
-  // recorded only when the fit runs, so if the panels settle during the delay (and
-  // fitToVisibleArea changes), the fit is rescheduled rather than lost.
-  const didInitialFitRef = useRef(false)
+  // Frame the diagram between the side panels when a project opens with one already on
+  // it. (An empty canvas needs no initial fit: imports and AI changes re-fit themselves.)
+  // "Done" is recorded only when the fit runs, so if the panels settle during the delay
+  // (and fitToVisibleArea changes), the fit is rescheduled rather than lost.
+  const didInitialFitRef = useRef(readOnly || nodes.length === 0)
   useEffect(() => {
-    if (readOnly || didInitialFitRef.current || nodes.length === 0) return
+    if (didInitialFitRef.current) return
     const timer = setTimeout(() => {
       didInitialFitRef.current = true
       fitToVisibleArea(0)
     }, 150)
     return () => clearTimeout(timer)
-  }, [readOnly, nodes.length, fitToVisibleArea])
+  }, [fitToVisibleArea])
 
   useEffect(() => {
     if (fitRequest === 0) return

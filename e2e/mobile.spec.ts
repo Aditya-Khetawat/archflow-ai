@@ -9,7 +9,7 @@ test.describe("editor on a phone", () => {
   test.beforeEach(async ({ page }) => {
     projectId = await createProject(page, "E2E mobile")
     await page.goto(`/editor/${projectId}`)
-    await expect(page.locator(".react-flow")).toBeVisible()
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: 20_000 }) // room connection
   })
 
   test.afterEach(async ({ page }) => {
