@@ -55,6 +55,29 @@ test.describe("workspace", () => {
     expect(inPanel).toBe(true)
   })
 
+  test("opening a project frames the diagram between the side panels", async ({ page }) => {
+    await openProject(page, projectId)
+    await importTemplate(page, "Microservices")
+    await expect.poll(() => nodeLabels(page)).toEqual(MICROSERVICES)
+
+    await page.reload()
+    await expect(page.locator(".react-flow__node")).toHaveCount(MICROSERVICES.length)
+    const projects = (await page.locator("aside").filter({ hasText: "My Projects" }).boundingBox())!
+    const ai = (await page.getByRole("complementary", { name: "AI workspace" }).boundingBox())!
+    const [left, right] = [projects.x + projects.width, ai.x]
+    await expect
+      .poll(() =>
+        page.locator(".react-flow__node").evaluateAll(
+          (els, [l, r]) => els.every((el) => {
+            const box = el.getBoundingClientRect()
+            return box.left >= l - 1 && box.right <= r + 1
+          }),
+          [left, right]
+        )
+      )
+      .toBe(true)
+  })
+
   test("team chat survives a canvas undo", async ({ page }) => {
     await openProject(page, projectId)
     await importTemplate(page, "Microservices")
