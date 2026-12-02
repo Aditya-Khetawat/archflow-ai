@@ -89,6 +89,8 @@ All previews share one staging database rather than one database per branch. Tha
 
 ## Decisions
 
+- **Functions in Singapore (`vercel.json` → `sin1`), next to the database.** The Postgres database is in Asia; with functions in Vercel's default US-East region every query crossed the Pacific, and a version-history request (about six queries) took 1–2 s. Co-locating them costs one slower Clerk lookup per request, which is the better trade.
+
 - **Plan-then-apply instead of letting tools mutate directly.** Validating the whole plan first means a bad tool call can't leave the canvas half-edited, and the change lands as one atomic mutation.
 - **Snapshots in room storage for undo, Postgres for history.** The last 5 pre-AI snapshots live in the room so "Undo last AI change" is instant for everyone and bounded (5 × canvas size). Long-lived history goes to Postgres, because everything in room storage is downloaded by every client on open.
 - **Rate limiting in Postgres instead of Redis.** Every AI run already writes a `TaskRun` row, so the limit needs no new infrastructure; the advisory lock makes it atomic.
