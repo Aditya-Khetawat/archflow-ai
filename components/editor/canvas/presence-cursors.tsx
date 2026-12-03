@@ -4,6 +4,7 @@ import { useOthers } from "@liveblocks/react"
 import { useViewport } from "@xyflow/react"
 import { Loader2 } from "lucide-react"
 import { NODE_COLORS } from "@/types/canvas"
+import { inkFor } from "@/lib/ink"
 
 export function PresenceCursors() {
   const others = useOthers()
@@ -44,7 +45,7 @@ export function PresenceCursors() {
               />
             </svg>
             <div
-              className="mt-0.5 flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-white"
+              className={`mt-0.5 flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${inkFor(color) === "dark" ? "text-bg-base" : "text-white"}`}
               style={{ background: color, whiteSpace: "nowrap" }}
             >
               {other.presence.thinking && (

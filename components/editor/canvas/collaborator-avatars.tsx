@@ -4,6 +4,7 @@ import Image from "next/image"
 import { useOthers } from "@liveblocks/react"
 import { UserButton, useUser } from "@clerk/nextjs"
 import { NODE_COLORS } from "@/types/canvas"
+import { inkFor } from "@/lib/ink"
 
 const MAX_VISIBLE = 5
 
@@ -61,7 +62,7 @@ function AvatarChip({
 
   return (
     <div
-      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-bg-base text-xs font-semibold text-white ring-1 ring-white/20"
+      className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-bg-base text-xs font-semibold ring-1 ring-white/20 ${inkFor(color) === "dark" ? "text-bg-base" : "text-white"}`}
       style={{ background: avatar ? undefined : color }}
       title={name}
     >
