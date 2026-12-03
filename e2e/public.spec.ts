@@ -22,6 +22,22 @@ test("private projects stay private to signed-out visitors", async ({ request })
   expect(res.status()).toBe(401)
 })
 
+// A signed-out (or expired) client must get a JSON 401 it can act on, not an HTML page.
+test("signed-out API calls get a JSON 401 instead of an HTML page", async ({ request }) => {
+  const calls = [
+    request.get("/api/projects"),
+    request.post("/api/projects", { data: { name: "x" } }),
+    request.delete("/api/projects/cm0000000000000000000000"),
+    request.post("/api/ai/design", { data: { prompt: "x", roomId: "cm0000000000000000000000" } }),
+    request.get("/api/projects/cm0000000000000000000000/versions"),
+  ]
+  for (const res of await Promise.all(calls)) {
+    expect(res.status(), res.url()).toBe(401)
+    expect(res.headers()["content-type"], res.url()).toContain("application/json")
+    expect(await res.json()).toEqual({ error: expect.any(String) })
+  }
+})
+
 test("link previews show a branded image and the app has its own icon", async ({ page, request }) => {
   await page.goto("/")
   const og = await page.locator('meta[property="og:image"]').getAttribute("content")

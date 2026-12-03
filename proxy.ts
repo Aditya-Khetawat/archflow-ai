@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server"
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 
 const signInUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in"
@@ -15,6 +16,8 @@ const isPublicRoute = createRouteMatcher([
   // Checks project access itself and serves read-only demo tokens to signed-out visitors.
   "/api/liveblocks-auth",
 ])
+
+const isApiRoute = createRouteMatcher(["/api/(.*)"])
 
 /**
  * Content Security Policy, generated per request by Clerk. `strict` adds a fresh
@@ -44,9 +47,16 @@ const contentSecurityPolicy = {
 
 export const proxy = clerkMiddleware(
   async (auth, request) => {
-    if (!isPublicRoute(request)) {
-      await auth.protect()
+    if (isPublicRoute(request)) return
+    // API clients get the same JSON 401 the routes return, not Clerk's HTML
+    // not-found rewrite, so an expired session surfaces as a clear error.
+    // Every route also checks access itself.
+    if (isApiRoute(request)) {
+      const { userId } = await auth()
+      if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return
     }
+    await auth.protect()
   },
   { contentSecurityPolicy }
 )
