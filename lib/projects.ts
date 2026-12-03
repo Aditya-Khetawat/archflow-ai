@@ -17,6 +17,8 @@ export async function getProjectsForUser(userId: string, email: string) {
 
   return {
     owned,
-    shared: collaborations.map((c) => c.project),
+    // Prisma loads the related projects in a second query, so a project deleted in
+    // between comes back as null even though the relation is required.
+    shared: collaborations.flatMap((c) => (c.project ? [c.project] : [])),
   }
 }
