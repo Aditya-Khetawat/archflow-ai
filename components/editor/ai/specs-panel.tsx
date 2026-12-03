@@ -156,7 +156,7 @@ export function SpecsPanel({ projectId, roomId, isVisible }: { projectId: string
       )}
 
       <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent showCloseButton className="w-[80vw] max-w-[80vw] border-border-default bg-bg-surface">
+        <DialogContent showCloseButton className="border-border-default bg-bg-surface sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="pr-6 text-sm font-medium text-text-primary">
               {preview ? `${preview.spec.title ?? "Technical spec"}, ${formatSpecDate(preview.spec.createdAt)}` : "Technical spec"}
