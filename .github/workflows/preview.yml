@@ -67,4 +67,4 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Deploy
-        run: npx -y trigger.dev@4.5.9 deploy --env preview --branch "${GITHUB_REF_NAME}" --skip-update-check
+        run: npx -y trigger.dev@4.9.1 deploy --env preview --branch "${GITHUB_REF_NAME}" --skip-update-check
