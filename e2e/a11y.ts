@@ -8,8 +8,10 @@ import type { Page } from "@playwright/test"
 export async function a11yViolations(page: Page, include?: string) {
   let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
   if (include) builder = builder.include(include)
-  // Third-party widgets we don't control.
-  builder = builder.exclude("[data-liveblocks-badge], #liveblocks-badge, .cl-internal-b3fm6y")
+  // Third-party branding we don't control: the Liveblocks badge, and Clerk's "Secured by
+  // Clerk · Development mode" row (a dev-instance stripe in the warning colour). `.cl-footerItem`
+  // is Clerk's stable class for it; the hashed `cl-internal-*` names change between releases.
+  builder = builder.exclude("[data-liveblocks-badge], #liveblocks-badge, .cl-footerItem")
   const { violations } = await builder.analyze()
   return violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")

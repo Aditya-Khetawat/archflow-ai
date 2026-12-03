@@ -55,6 +55,8 @@ export default function RootLayout({
           colorPrimary: "var(--color-accent-primary)",
           colorPrimaryForeground: "var(--color-bg-base)",
           colorForeground: "var(--color-text-primary)",
+          // Clerk otherwise derives muted text as 65% foreground, below AA on the card footer.
+          colorMutedForeground: "var(--color-text-muted)",
           colorInput: "var(--color-bg-elevated)",
           colorInputForeground: "var(--color-text-primary)",
           colorDanger: "var(--color-state-error)",
