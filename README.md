@@ -106,6 +106,14 @@ npx tsx --env-file=.env.local scripts/seed-demo.ts <owner-clerk-user-id>
 
 The owner keeps full edit access through the normal editor. Everyone in the demo room appears anonymously, but treat its whole room as public: the canvas, AI conversation and team chat are all readable by visitors.
 
+The live demo's diagram was designed by the AI architect itself. To rebuild it from that conversation (the prompts are in the script), with a Trigger.dev worker running for your key's environment:
+
+```bash
+npx tsx --env-file=.env.local scripts/demo-conversation.ts
+```
+
+It saves the current canvas as a version before the first rebuild, clears the board, sends each prompt through the real `design-agent` task and applies what the AI proposes.
+
 ## Scripts
 
 | Command | What it does |

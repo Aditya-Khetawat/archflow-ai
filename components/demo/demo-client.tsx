@@ -85,7 +85,7 @@ function DesignConversation() {
         <h2 className="text-sm font-medium text-text-primary">How this was designed</h2>
         <p className="mt-0.5 text-xs text-text-muted">The prompts the AI architect turned into this diagram.</p>
       </div>
-      <ol className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+      <ol tabIndex={0} aria-label="Design conversation" className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-wood">
         {messages.map((m) =>
           m.role === "user" ? (
             <li key={m.createdAt} className="ml-6 rounded-lg rounded-br-sm bg-bg-elevated px-3.5 py-2.5 text-sm text-text-primary">
@@ -101,7 +101,8 @@ function DesignConversation() {
           )
         )}
       </ol>
-      <div className="border-t border-border-default p-4">
+      {/* pb-16 keeps the button clear of the Liveblocks badge pinned to the bottom right. */}
+      <div className="border-t border-border-default p-4 pb-16">
         <Link href="/sign-up" className="block rounded-md bg-accent-primary px-4 py-2.5 text-center text-sm font-semibold text-bg-base shadow-[var(--shadow-block)] transition-colors hover:bg-accent-primary/90">
           Design your own system
         </Link>
