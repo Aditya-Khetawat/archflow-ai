@@ -1,0 +1,52 @@
+/* Three blocks set down on the baseboard in turn, then lifted, on a loop. */
+.blocks {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 22px;
+}
+
+.block {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--color-text-primary);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(-8px);
+  animation: set-down 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.block:nth-child(2) {
+  height: 18px;
+  animation-delay: 0.18s;
+}
+
+.block:nth-child(3) {
+  background: var(--color-accent-wood);
+  animation-delay: 0.36s;
+}
+
+@keyframes set-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  22%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

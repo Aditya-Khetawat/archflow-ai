@@ -15,6 +15,25 @@ test.describe("workspace", () => {
     await deleteProject(page, projectId)
   })
 
+  // Every page renders per request (CSP nonce), so a project switch must show feedback at once.
+  test("switching projects shows the board loader straight away", async ({ page }) => {
+    const other = await createProject(page, "E2E other board")
+    try {
+      await openProject(page, projectId)
+      // Hold the other board's server render so the loading state is observable.
+      await page.route(`**/editor/${other}**`, async (route) => {
+        await new Promise((r) => setTimeout(r, 1500))
+        await route.continue()
+      })
+      await page.getByRole("link", { name: "E2E other board" }).click()
+      await expect(page.getByRole("status").filter({ hasText: "Opening your board…" })).toBeVisible()
+      await page.waitForURL(`**/editor/${other}`)
+      await expect(page.getByRole("button", { name: "rectangle" })).toBeVisible()
+    } finally {
+      await deleteProject(page, other)
+    }
+  })
+
   test("creating a project from the dialog opens its workspace", async ({ page }) => {
     await page.goto("/editor")
     await page.getByRole("main").getByRole("button", { name: "New Project" }).click()
