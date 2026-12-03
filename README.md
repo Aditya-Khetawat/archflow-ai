@@ -89,8 +89,10 @@ Requires Node.js 22 and accounts for Clerk, Liveblocks, Trigger.dev, Google AI S
 
    ```bash
    npm run dev
-   npx trigger.dev@latest dev --env-file .env.local
+   npx trigger.dev@4.9.1 dev --env-file .env.local
    ```
+
+   Keep the CLI version equal to `@trigger.dev/sdk` in `package.json`; the same goes for `trigger.dev deploy`.
 
 Open http://localhost:3000.
 
@@ -129,7 +131,7 @@ CI runs typecheck, lint, unit tests and a build on every push and pull request.
 
 ### End-to-end tests
 
-The Playwright suite signs in as a dedicated Clerk test user and drives the real app: creating projects, importing templates, undo, team chat, and two browsers editing the same canvas. It needs the dev server's environment plus a test user in your Clerk development instance:
+The Playwright suite signs in as a dedicated Clerk test user and drives the real app: creating projects, templates and undo, team chat, two browsers editing the same canvas, AI proposals, version history, export and import, viewer roles, phone layouts and accessibility (axe). Every test also fails on any Content Security Policy violation. It needs the dev server's environment plus a test user in your Clerk development instance:
 
 ```bash
 E2E_CLERK_USER_EMAIL="someone+clerk_test@example.com"   # +clerk_test: Clerk's test-address convention
