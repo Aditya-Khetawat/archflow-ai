@@ -46,12 +46,22 @@ const MAX_WIDTH = 280
 const CHAR_WIDTH = 7.5 // ~13px Geist
 const LABEL_PADDING = 48
 
-/** Shape default, widened for long labels on shapes that can stretch horizontally. */
+/**
+ * Diamonds and hexagons narrow toward their points, so the label needs more of the
+ * box than on a rectangle.
+ */
+const SLOPED_ROOM: Partial<Record<NodeShape, number>> = { diamond: 1.35, hexagon: 1.15 }
+
+/** Shape default, grown so long labels fit. Circles stay round. */
 export function nodeSize(shape: NodeShape, label: string) {
   const base = SHAPE_DEFAULTS[shape] ?? SHAPE_DEFAULTS.rectangle
-  if (shape !== "rectangle" && shape !== "pill" && shape !== "cylinder") return base
-  const needed = Math.ceil(label.length * CHAR_WIDTH + LABEL_PADDING)
-  return { width: Math.min(MAX_WIDTH, Math.max(base.width, needed)), height: base.height }
+  const needed = Math.ceil((label.length * CHAR_WIDTH + LABEL_PADDING) * (SLOPED_ROOM[shape] ?? 1))
+  if (needed <= base.width) return base
+  if (shape === "circle") {
+    const diameter = Math.min(MAX_WIDTH, needed)
+    return { width: diameter, height: diameter }
+  }
+  return { width: Math.min(MAX_WIDTH, needed), height: base.height }
 }
 
 /** Chooses the facing sides of two nodes so edges route directly instead of piling onto one handle. */

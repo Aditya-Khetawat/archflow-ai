@@ -38,6 +38,21 @@ describe("nodeSize", () => {
   it("caps the width", () => {
     expect(nodeSize("rectangle", "x".repeat(200)).width).toBeLessThanOrEqual(280)
   })
+
+  // Seen on the demo: "User/Client" in a circle and "Rate Limiter (Gateway)" in a diamond were cut off.
+  it("grows circles for long labels and keeps them round", () => {
+    const size = nodeSize("circle", "User/Client")
+    expect(size.width).toBeGreaterThanOrEqual(Math.ceil("User/Client".length * 7.5 + 48))
+    expect(size.height).toBe(size.width)
+  })
+
+  it("gives diamonds and hexagons extra room, since their sides slope in toward the label", () => {
+    const label = "Rate Limiter (Gateway)"
+    const needed = Math.ceil(label.length * 7.5 + 48)
+    expect(nodeSize("diamond", label).width).toBeGreaterThan(needed)
+    expect(nodeSize("hexagon", label).width).toBeGreaterThan(needed)
+    expect(nodeSize("diamond", "Auth")).toEqual(SHAPE_DEFAULTS.diamond)
+  })
 })
 
 describe("layoutGraph", () => {
