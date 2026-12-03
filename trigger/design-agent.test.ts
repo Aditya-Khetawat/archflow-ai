@@ -238,6 +238,22 @@ describe("runDesignAgent", () => {
     })
   })
 
+  // Liveblocks' presence TTL is in seconds (2 to 3599). Milliseconds here once left the
+  // AI's avatar in rooms for 50 minutes after every run.
+  it("shows the AI as present while it works and lets that lapse within seconds of finishing", async () => {
+    const deps = makeDeps(root, async () => [
+      { toolName: "addNode", input: { id: "cache", label: "Cache", shape: "cylinder", colorIndex: 7, x: 500, y: 40 } },
+      { toolName: "finalizeDesign", input: { summary: "Added a cache." } },
+    ])
+    await runDesignAgent(payload, deps)
+    const calls = (deps.liveblocks.setPresence as ReturnType<typeof vi.fn>).mock.calls.map(([, opts]) => opts)
+    const start = calls.find((o) => o.data.thinking === true)
+    const end = calls.find((o) => o.data.thinking === false)
+    for (const o of [start, end]) expect(o.ttl).toBeGreaterThanOrEqual(2)
+    expect(start.ttl).toBeLessThanOrEqual(300)
+    expect(end.ttl).toBeLessThanOrEqual(5)
+  })
+
   it("posts its summary to the AI conversation as the assistant", async () => {
     const deps = makeDeps(root, async () => [
       { toolName: "addNode", input: { id: "cache", label: "Redis", shape: "cylinder", colorIndex: 7, x: 0, y: 0 } },

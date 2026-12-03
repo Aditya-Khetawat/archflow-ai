@@ -307,7 +307,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
       userId: AI_USER_ID,
       data: { cursor: null, thinking: true },
       userInfo: AI_USER_INFO,
-      ttl: 120_000,
+      ttl: 120, // seconds (Liveblocks allows 2 to 3599)
     })
     .catch(() => {});
   await status("ArchFlow AI is analyzing your request…", "start");
@@ -381,7 +381,7 @@ export async function runDesignAgent(payload: DesignPayload, deps: DesignAgentDe
         userId: AI_USER_ID,
         data: { cursor: null, thinking: false },
         userInfo: AI_USER_INFO,
-        ttl: 3_000,
+        ttl: 3, // seconds
       })
       .catch(() => {});
   }
