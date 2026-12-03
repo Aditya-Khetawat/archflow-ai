@@ -4,7 +4,7 @@
 
 **A real-time collaborative canvas for system design, with an AI architect that edits the diagram alongside your team.**
 
-**[Open the live demo](https://archflow-ai-three.vercel.app/demo)**: a real shared canvas, read-only, no account needed.
+**[Open the live demo](https://archflow-ai-architect.vercel.app/demo)**: a real shared canvas, read-only, no account needed.
 
 ![Asking the AI architect for a Redis cache: the change arrives as a proposal on the canvas, then one click applies it](docs/images/ai-proposal.gif)
 
@@ -12,7 +12,7 @@
 
 Describe a system in plain English. An AI agent plans the change as structured tool calls, validates it against the current graph, and applies it to a shared canvas that every collaborator sees update live. When the design settles, generate a Markdown technical spec from the canvas and the conversation that produced it.
 
-[![The public demo: a URL shortener architecture the AI architect designed, beside the conversation that produced it](docs/images/demo-canvas.png)](https://archflow-ai-three.vercel.app/demo)
+[![The public demo: a URL shortener architecture the AI architect designed, beside the conversation that produced it](docs/images/demo-canvas.png)](https://archflow-ai-architect.vercel.app/demo)
 
 ## Features
 
