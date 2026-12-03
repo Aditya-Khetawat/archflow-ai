@@ -21,7 +21,8 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-8 p-6 sm:p-10">
+      {/* p-4 on phones: Clerk's card is ~335px wide, so p-6 overflowed a 375px screen. */}
+      <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-8 p-4 sm:p-10">
         <div className="lg:hidden">
           <BrandMark />
         </div>

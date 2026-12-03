@@ -16,7 +16,7 @@ import { SyncStatus } from "@/components/editor/sync-status"
 import { useProjectActions, type ProjectRow } from "@/hooks/use-project-actions"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { ViewOnlyContext } from "@/components/editor/view-only"
-import { useIsMobile } from "@/hooks/use-is-mobile"
+import { useIsMobile, useIsWide } from "@/hooks/use-is-mobile"
 import type { ProjectRole } from "@/lib/project-access"
 
 interface EditorWorkspaceClientProps {
@@ -40,7 +40,9 @@ export function EditorWorkspaceClient({
   // closed on phones, where they would cover the canvas.
   const [sidebarChoice, setSidebarOpen] = useState<boolean | null>(null)
   const [aiChoice, setAiSidebarOpen] = useState<boolean | null>(null)
-  const sidebarOpen = sidebarChoice ?? !isMobile
+  // On tablets both panels would leave ~120px of canvas, so the projects panel starts closed below lg.
+  const isWide = useIsWide()
+  const sidebarOpen = sidebarChoice ?? isWide
   const aiSidebarOpen = aiChoice ?? !isMobile
   const [shareDialogOpen, setShareDialogOpen] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
