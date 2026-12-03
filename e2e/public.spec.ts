@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 
 test("landing page explains the product to signed-out visitors", async ({ page }) => {
   await page.goto("/")

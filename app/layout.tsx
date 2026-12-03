@@ -45,6 +45,8 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider
+      // Renders per request so Clerk's scripts carry the CSP nonce set in proxy.ts.
+      dynamic
       appearance={{
         theme: dark,
         variables: {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { AUTH_STATE } from "../playwright.config"
 import { createProject, deleteProject, importTemplate, nodeLabels, openProject } from "./helpers"
 

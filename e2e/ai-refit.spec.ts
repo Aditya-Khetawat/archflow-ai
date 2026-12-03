@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { runDesignAgent, type DesignAgentDeps } from "../trigger/design-agent"
 import { getLiveblocks } from "../lib/liveblocks"
 import { createProject, deleteProject, openProject } from "./helpers"

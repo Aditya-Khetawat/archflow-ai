@@ -38,6 +38,7 @@ Every route resolves the caller with Clerk, then checks project access in Postgr
 - **Spec input is built server-side** from room storage, capped in size, never taken from the client.
 - **Public demo:** the project named by `DEMO_PROJECT_ID` is the one exception. Anyone who isn't a member gets a read-only token for that room alone, and `/demo` renders the canvas with every editing path disabled. Without the env var, every room is private.
 - **IDs are generated server-side.** Deleting a project also deletes its room, blobs and run records.
+- **Content Security Policy** (`proxy.ts`): Clerk's middleware issues a fresh nonce per request, and `script-src` allows only `'strict-dynamic'` plus that nonce, so injected markup can't run scripts; Next.js and `ClerkProvider dynamic` stamp the nonce on every script they render. `connect-src` allows Clerk, Liveblocks (HTTPS and WebSocket) and Trigger.dev realtime; `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`. Styles stay `'unsafe-inline'` because React Flow and Clerk set inline style attributes. The trade-off: pages render per request instead of statically. Every E2E test fails on a CSP violation (`e2e/fixtures.ts`).
 
 ## The AI design agent
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { a11yViolations } from "./a11y"
 import { createProject, deleteProject, importTemplate, openProject } from "./helpers"
 

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { runDesignAgent, type DesignAgentDeps } from "../trigger/design-agent"
 import { getLiveblocks } from "../lib/liveblocks"
 import { createProject, deleteProject, importTemplate, nodeLabels, openProject } from "./helpers"

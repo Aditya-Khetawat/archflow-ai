@@ -1,12 +1,11 @@
 import type { NextConfig } from "next"
 
-// Baseline hardening that doesn't depend on third-party script origins. A full
-// script-src CSP would need Clerk, Liveblocks and Trigger.dev endpoints allow-listed.
+// Static hardening headers. The Content-Security-Policy is set per request in
+// proxy.ts, because it carries a fresh script nonce.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ]
 

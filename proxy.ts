@@ -16,11 +16,40 @@ const isPublicRoute = createRouteMatcher([
   "/api/liveblocks-auth",
 ])
 
-export const proxy = clerkMiddleware(async (auth, request) => {
-  if (!isPublicRoute(request)) {
-    await auth.protect()
-  }
-})
+/**
+ * Content Security Policy, generated per request by Clerk. `strict` adds a fresh
+ * nonce and 'strict-dynamic' to script-src, so only scripts the server rendered
+ * (and the ones they load) can run; Next.js and ClerkProvider pick the nonce up
+ * from the request header. Clerk supplies its own origins; these are the rest.
+ * Styles stay 'unsafe-inline': React Flow and Clerk set inline style attributes.
+ */
+const contentSecurityPolicy = {
+  strict: true,
+  directives: {
+    "connect-src": [
+      // Liveblocks: realtime canvas, presence and chat.
+      "https://api.liveblocks.io",
+      "wss://api.liveblocks.io",
+      // Trigger.dev: live status of AI runs.
+      "https://api.trigger.dev",
+    ],
+    // Exports render the diagram through data: and blob: images.
+    "img-src": ["data:", "blob:"],
+    "font-src": ["self", "data:"],
+    "object-src": ["none"],
+    "base-uri": ["self"],
+    "frame-ancestors": ["none"],
+  },
+}
+
+export const proxy = clerkMiddleware(
+  async (auth, request) => {
+    if (!isPublicRoute(request)) {
+      await auth.protect()
+    }
+  },
+  { contentSecurityPolicy }
+)
 
 export const config = {
   matcher: [

@@ -1,5 +1,5 @@
 import pg from "pg"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./fixtures"
 import { createProjectRoom } from "../lib/room-storage"
 import { getLiveblocks } from "../lib/liveblocks"
 import { createProject, deleteProject } from "./helpers"
