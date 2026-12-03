@@ -269,7 +269,8 @@ function arrangePlan(actions: ToolCall[], existing: Map<string, Box>, fresh: boo
     switch (call.toolName) {
       case "addNode": {
         const box = { x: +input.x, y: +input.y, width: +input.width, height: +input.height };
-        const spot = fresh ? box : clearSpot(box, [...boxes.values()]);
+        // A 48px margin leaves room for an edge label between the new node and its neighbours.
+        const spot = fresh ? box : clearSpot(box, [...boxes.values()], 48);
         boxes.set(String(input.id), { ...box, ...spot });
         return spot.x === box.x && spot.y === box.y ? call : { ...call, input: { ...call.input, ...spot } };
       }
